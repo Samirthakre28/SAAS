@@ -1,0 +1,76 @@
+import { User } from '../models/index.js'
+import { AppError } from '../utils/errors.js'
+import { AUTH_COOKIE_NAME, verifyToken } from '../utils/token.js'
+
+/**
+ * Middleware to require valid session authentication.
+ * Extracts token from HttpOnly cookie or Authorization Bearer header.
+ * Verifies the token signature, checks expiry, and loads the active user record from MongoDB.
+ */
+export const requireAuth = async (req, res, next) => {
+  try {
+    // 1. Extract token from HttpOnly cookie or Bearer header
+    let token = req.cookies?.[AUTH_COOKIE_NAME]
+
+    if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+      token = req.headers.authorization.split(' ')[1]
+    }
+
+    if (!token) {
+      return next(new AppError('Authentication required. Please log in.', 401))
+    }
+
+    // 2. Verify token signature and expiration
+    let decoded
+    try {
+      decoded = verifyToken(token)
+    } catch (err) {
+      if (err.name === 'TokenExpiredError') {
+        return next(new AppError('Your session has expired. Please log in again.', 401))
+      }
+      return next(new AppError('Invalid authentication token. Please log in again.', 401))
+    }
+
+    if (!decoded || !decoded.userId) {
+      return next(new AppError('Invalid authentication payload.', 401))
+    }
+
+    // 3. Load active user from database (never selecting passwordHash)
+    const user = await User.findById(decoded.userId).select('-passwordHash')
+    if (!user) {
+      return next(new AppError('Account not found. It may have been deleted.', 401))
+    }
+
+    if (!user.isActive) {
+      return next(new AppError('This account has been deactivated.', 401))
+    }
+
+    // 4. Attach authenticated user to request context
+    req.user = user
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * Middleware to restrict route access strictly to users with the 'admin' role in MongoDB.
+ * Never trusts client-supplied roles.
+ */
+export const requireAdmin = (req, res, next) => {
+  if (!req.user) {
+    return next(new AppError('Authentication required.', 401))
+  }
+
+  if (req.user.role !== 'admin') {
+    return next(new AppError('Access denied. Administrator privileges required.', 403))
+  }
+
+  next()
+}
+
+export default {
+  requireAuth,
+  requireAdmin
+}
+

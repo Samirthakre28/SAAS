@@ -1,0 +1,809 @@
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  CheckCircle2,
+  Flame,
+  Target,
+  Clock,
+  Volume2,
+  VolumeX,
+  Coffee,
+  Brain,
+  Check,
+  Sliders,
+  AlertCircle,
+  Loader2,
+  XCircle
+} from 'lucide-react'
+import { Card } from '../components/ui/Card.jsx'
+import { Button } from '../components/ui/Button.jsx'
+import { Badge } from '../components/ui/Badge.jsx'
+import { Modal } from '../components/ui/Modal.jsx'
+import { StatCard } from '../components/ui/StatCard.jsx'
+import { ProgressBar } from '../components/ui/ProgressBar.jsx'
+import { EmptyState } from '../components/ui/EmptyState.jsx'
+import { focusApi, tasksApi, getApiErrorMessage } from '../services/api.js'
+
+const PRESETS = [
+  { id: 'pomodoro_25', label: 'Pomodoro', durationMinutes: 25, type: 'focus', icon: Brain },
+  { id: 'pomodoro_50', label: 'Deep Work', durationMinutes: 50, type: 'focus', icon: Target },
+  { id: 'custom', label: 'Custom', durationMinutes: 30, type: 'custom', icon: Sliders }
+]
+
+const BREAK_PRESETS = [
+  { id: 'short_break', label: 'Short Break (5m)', durationMinutes: 5, icon: Coffee },
+  { id: 'long_break', label: 'Long Break (15m)', durationMinutes: 15, icon: Coffee }
+]
+
+export const FocusMode = () => {
+  const [selectedPreset, setSelectedPreset] = useState(PRESETS[0])
+  const [customMinutes, setCustomMinutes] = useState(30)
+  const [isCustomModalOpen, setIsCustomModalOpen] = useState(false)
+
+  // Persisted active focus session from backend
+  const [activeSession, setActiveSession] = useState(null)
+  const [selectedTaskId, setSelectedTaskId] = useState('')
+  const [pendingTasks, setPendingTasks] = useState([])
+
+  // Timer State
+  const initialDurationSeconds = useMemo(() => {
+    if (activeSession?.targetDurationSeconds) {
+      return activeSession.targetDurationSeconds
+    }
+    return selectedPreset.id === 'custom'
+      ? customMinutes * 60
+      : selectedPreset.durationMinutes * 60
+  }, [activeSession, selectedPreset, customMinutes])
+
+  const [timeLeft, setTimeLeft] = useState(25 * 60)
+  const [isRunning, setIsRunning] = useState(false)
+  const [isBreakMode, setIsBreakMode] = useState(false)
+  const [sessionLabel, setSessionLabel] = useState('Deep Work Study Block')
+  const [soundEnabled, setSoundEnabled] = useState(true)
+
+  // Completion Modal & Mutation States
+  const [isCompletionModalOpen, setIsCompletionModalOpen] = useState(false)
+  const [isMutating, setIsMutating] = useState(false)
+  const [pageError, setPageError] = useState('')
+  const [modalError, setModalError] = useState('')
+  const [lastXpEarned, setLastXpEarned] = useState(null)
+
+  // Backend Statistics & Session History
+  const [stats, setStats] = useState({
+    todayMinutes: 0,
+    todaySessionsCount: 0,
+    targetMinutes: 200,
+    focusStreak: 0,
+    todayXpEarned: 0,
+    dailyXpCap: 60
+  })
+  const [recentSessions, setRecentSessions] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+
+  const timerRef = useRef(null)
+
+  const hydrateFromServer = useCallback(async () => {
+    try {
+      const [sessionsRes, statsRes, tasksRes] = await Promise.all([
+        focusApi.getSessions({ limit: 15 }),
+        focusApi.getStats(),
+        tasksApi.list({ status: 'pending' })
+      ])
+
+      const sessionsData = sessionsRes.data?.data || {}
+      const statsData = statsRes.data?.data || {}
+      const tasksData = tasksRes.data?.data || {}
+
+      setRecentSessions(Array.isArray(sessionsData.sessions) ? sessionsData.sessions : [])
+      setPendingTasks(Array.isArray(tasksData.tasks) ? tasksData.tasks : [])
+      setStats({
+        todayMinutes: statsData.todayMinutes ?? 0,
+        todaySessionsCount: statsData.todaySessionsCount ?? 0,
+        targetMinutes: statsData.targetMinutes ?? 200,
+        focusStreak: statsData.focusStreak ?? 0,
+        todayXpEarned: statsData.todayXpEarned ?? 0,
+        dailyXpCap: statsData.dailyXpCap ?? 60
+      })
+
+      const serverActive = sessionsData.activeSession || null
+      if (serverActive) {
+        setActiveSession(serverActive)
+        setSessionLabel(serverActive.label || 'Deep Work')
+        const elapsed = Math.max(
+          0,
+          Math.floor((Date.now() - new Date(serverActive.startedAt).getTime()) / 1000)
+        )
+        const remaining = Math.max(0, serverActive.targetDurationSeconds - elapsed)
+        setTimeLeft(remaining)
+        setIsRunning(remaining > 0)
+        if (remaining === 0) {
+          setIsCompletionModalOpen(true)
+        }
+      } else {
+        setActiveSession(null)
+      }
+      setPageError('')
+    } catch (err) {
+      setPageError(getApiErrorMessage(err, 'Failed to load focus sessions.'))
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let isMounted = true
+    const init = async () => {
+      if (!isMounted) return
+      await hydrateFromServer()
+    }
+    init()
+    return () => {
+      isMounted = false
+    }
+  }, [hydrateFromServer])
+
+  // Manage Timer Interval
+  useEffect(() => {
+    if (isRunning) {
+      timerRef.current = setInterval(() => {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            clearInterval(timerRef.current)
+            timerRef.current = null
+            setIsRunning(false)
+            if (!isBreakMode) {
+              setIsCompletionModalOpen(true)
+            }
+            return 0
+          }
+          return prev - 1
+        })
+      }, 1000)
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [isRunning, isBreakMode])
+
+  const handleSelectPreset = (preset) => {
+    if (activeSession || isMutating) return
+    if (preset.id === 'custom') {
+      setIsCustomModalOpen(true)
+      return
+    }
+    setIsBreakMode(false)
+    setIsRunning(false)
+    setSelectedPreset(preset)
+    setTimeLeft(preset.durationMinutes * 60)
+  }
+
+  const handleStartBreak = (brk) => {
+    if (activeSession || isMutating) return
+    setIsBreakMode(true)
+    setIsRunning(true)
+    setTimeLeft(brk.durationMinutes * 60)
+  }
+
+  const handleSaveCustomDuration = (e) => {
+    e.preventDefault()
+    const mins = Math.max(3, Math.min(180, Number(customMinutes) || 30))
+    setCustomMinutes(mins)
+    const customPreset = {
+      ...PRESETS.find((p) => p.id === 'custom'),
+      durationMinutes: mins
+    }
+    setIsBreakMode(false)
+    setSelectedPreset(customPreset)
+    setTimeLeft(mins * 60)
+    setIsRunning(false)
+    setIsCustomModalOpen(false)
+  }
+
+  // Start / Pause / Resume persisted focus session
+  const handleStartPause = async () => {
+    if (isMutating) return
+    setPageError('')
+    setLastXpEarned(null)
+
+    if (isBreakMode) {
+      setIsRunning((prev) => !prev)
+      return
+    }
+
+    if (activeSession) {
+      setIsRunning((prev) => !prev)
+      return
+    }
+
+    // Start a real persisted FocusSession on the server
+    setIsMutating(true)
+    try {
+      const targetMinutes =
+        selectedPreset.id === 'custom' ? customMinutes : selectedPreset.durationMinutes
+      const response = await focusApi.start({
+        label: sessionLabel.trim() || 'Deep Work',
+        mode: selectedPreset.id,
+        targetMinutes,
+        taskId: selectedTaskId || null
+      })
+      const createdSession = response.data?.data?.session
+      if (createdSession) {
+        setActiveSession(createdSession)
+        setTimeLeft(createdSession.targetDurationSeconds)
+        setIsRunning(true)
+      }
+    } catch (err) {
+      setPageError(getApiErrorMessage(err, 'Unable to start focus session.'))
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  // Stop / Abandon active session
+  const handleStopCancel = async () => {
+    if (isMutating) return
+    setPageError('')
+
+    if (isBreakMode) {
+      setIsBreakMode(false)
+      setIsRunning(false)
+      setTimeLeft(selectedPreset.durationMinutes * 60)
+      return
+    }
+
+    if (!activeSession) {
+      setIsRunning(false)
+      setTimeLeft(initialDurationSeconds)
+      return
+    }
+
+    setIsMutating(true)
+    try {
+      await focusApi.cancel(activeSession.id)
+      setIsRunning(false)
+      setActiveSession(null)
+      setIsCompletionModalOpen(false)
+      const resetSecs =
+        selectedPreset.id === 'custom'
+          ? customMinutes * 60
+          : selectedPreset.durationMinutes * 60
+      setTimeLeft(resetSecs)
+      await hydrateFromServer()
+    } catch (err) {
+      setPageError(getApiErrorMessage(err, 'Unable to cancel focus session.'))
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleOpenFinishModal = () => {
+    setModalError('')
+    setIsRunning(false)
+    setIsCompletionModalOpen(true)
+  }
+
+  // Complete & Persist Focus Session on Server
+  const handleCompleteSession = async () => {
+    if (!activeSession || isMutating) return
+    setIsMutating(true)
+    setModalError('')
+    setPageError('')
+
+    const elapsedSeconds = Math.max(0, initialDurationSeconds - timeLeft)
+
+    try {
+      const response = await focusApi.complete(activeSession.id, {
+        elapsedSeconds,
+        label: sessionLabel.trim() || activeSession.label
+      })
+      const xpDelta = response.data?.data?.xpDelta ?? 0
+      setLastXpEarned(xpDelta)
+      setIsCompletionModalOpen(false)
+      setActiveSession(null)
+      setIsRunning(false)
+      const resetSecs =
+        selectedPreset.id === 'custom'
+          ? customMinutes * 60
+          : selectedPreset.durationMinutes * 60
+      setTimeLeft(resetSecs)
+      await hydrateFromServer()
+    } catch (err) {
+      setModalError(getApiErrorMessage(err, 'Unable to complete focus session.'))
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
+  const totalSeconds = initialDurationSeconds > 0 ? initialDurationSeconds : 1
+  const elapsedSecondsDisplay = Math.max(0, totalSeconds - timeLeft)
+  const progressRatio = Math.max(0, Math.min(1, elapsedSecondsDisplay / totalSeconds))
+  const progressPercentage = Math.round(progressRatio * 100)
+
+  const circleRadius = 115
+  const strokeWidth = 8
+  const circumference = 2 * Math.PI * circleRadius
+  const strokeDashoffset = circumference - progressRatio * circumference
+
+  const goalProgressPercentage = Math.min(
+    100,
+    Math.round((stats.todayMinutes / Math.max(1, stats.targetMinutes)) * 100)
+  )
+
+  return (
+    <div className="space-y-8 max-w-4xl mx-auto pb-12 animate-in fade-in duration-150">
+      {/* 1. Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+              Pomodoro Engine
+            </span>
+            <span className="text-xs text-slate-500">Server-Verified Sessions</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Focus Mode</h1>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            Build deep-work consistency through persisted, distraction-free study sessions.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSoundEnabled(!soundEnabled)}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer self-start sm:self-auto ${
+            soundEnabled
+              ? 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white'
+              : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400'
+          }`}
+        >
+          {soundEnabled ? (
+            <>
+              <Volume2 className="w-4 h-4 text-emerald-400" />
+              <span>Chime: Active</span>
+            </>
+          ) : (
+            <>
+              <VolumeX className="w-4 h-4 text-slate-500" />
+              <span>Chime: Muted</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Error & XP Banners */}
+      {pageError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>{pageError}</span>
+          </div>
+          <Button variant="ghost" size="xs" onClick={hydrateFromServer}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {lastXpEarned !== null && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              Focus session saved!{' '}
+              {lastXpEarned > 0
+                ? `+${lastXpEarned} XP awarded (${stats.todayXpEarned}/${stats.dailyXpCap} daily focus XP).`
+                : 'Daily focus XP cap reached or session under 5 minutes.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLastXpEarned(null)}
+            className="text-emerald-400 hover:text-white text-xs"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* 2. Today's Focus Statistics KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard
+          title="Today's Focus"
+          value={`${stats.todayMinutes}m`}
+          subtitle="Total verified deep work"
+          icon={Clock}
+          iconColor="text-emerald-400"
+        />
+        <StatCard
+          title="Completed Sessions"
+          value={stats.todaySessionsCount}
+          subtitle="Blocks logged today"
+          icon={CheckCircle2}
+          iconColor="text-teal-400"
+        />
+        <StatCard
+          title="Daily Target"
+          value={`${goalProgressPercentage}%`}
+          subtitle={`${stats.todayMinutes}m of ${stats.targetMinutes}m goal`}
+          icon={Target}
+          iconColor="text-blue-400"
+          change={goalProgressPercentage >= 100 ? 'Achieved' : 'In Progress'}
+          changeType={goalProgressPercentage >= 100 ? 'positive' : 'neutral'}
+        />
+        <StatCard
+          title="Focus Streak"
+          value={`${stats.focusStreak}d`}
+          subtitle="Consecutive active days"
+          icon={Flame}
+          iconColor="text-amber-400"
+        />
+      </div>
+
+      {/* Daily Target Progress Bar Card */}
+      <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex-1">
+          <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
+            <span className="text-slate-300">Daily Study Target Completion</span>
+            <span className="text-emerald-400 font-bold font-mono tabular-nums">
+              {stats.todayMinutes} / {stats.targetMinutes} mins
+            </span>
+          </div>
+          <ProgressBar value={goalProgressPercentage} max={100} />
+        </div>
+      </Card>
+
+      {/* 3. Preset Duration Selector */}
+      <div className="flex items-center justify-center gap-2 flex-wrap">
+        {PRESETS.map((preset) => {
+          const PresetIcon = preset.icon
+          const isSelected = !isBreakMode && selectedPreset.id === preset.id
+          const displayLabel =
+            preset.id === 'custom'
+              ? `Custom (${customMinutes}m)`
+              : `${preset.label} (${preset.durationMinutes}m)`
+
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              disabled={Boolean(activeSession)}
+              onClick={() => handleSelectPreset(preset)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                isSelected
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+              }`}
+            >
+              <PresetIcon className={`w-3.5 h-3.5 ${isSelected ? 'text-slate-950' : 'text-slate-400'}`} />
+              <span>{displayLabel}</span>
+            </button>
+          )
+        })}
+
+        {BREAK_PRESETS.map((brk) => (
+          <button
+            key={brk.id}
+            type="button"
+            disabled={Boolean(activeSession)}
+            onClick={() => handleStartBreak(brk)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Coffee className="w-3.5 h-3.5 text-amber-400" />
+            <span>{brk.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* 4. Main Focus Timer Card */}
+      <Card className="p-6 sm:p-10 text-center relative overflow-hidden">
+        <div className="max-w-md mx-auto mb-6 space-y-3">
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              Focus Block Objective
+            </label>
+            <input
+              type="text"
+              value={sessionLabel}
+              onChange={(e) => setSessionLabel(e.target.value)}
+              placeholder="e.g. Chapter 4 Virtual Memory proofs..."
+              className="w-full text-center bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-colors"
+            />
+          </div>
+
+          {!activeSession && pendingTasks.length > 0 && (
+            <div>
+              <select
+                value={selectedTaskId}
+                onChange={(e) => setSelectedTaskId(e.target.value)}
+                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              >
+                <option value="">Optional: Link a pending planner task</option>
+                {pendingTasks.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* Circular SVG Timer Dial */}
+        <div className="relative w-72 h-72 sm:w-80 sm:h-80 mx-auto flex items-center justify-center">
+          <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 260 260">
+            <circle
+              cx="130"
+              cy="130"
+              r={circleRadius}
+              stroke="currentColor"
+              strokeWidth={strokeWidth}
+              fill="transparent"
+              className="text-slate-800/80"
+            />
+            <circle
+              cx="130"
+              cy="130"
+              r={circleRadius}
+              stroke="currentColor"
+              strokeWidth={strokeWidth}
+              strokeDasharray={circumference}
+              strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round"
+              fill="transparent"
+              className="text-emerald-500 transition-all duration-1000 ease-linear"
+            />
+          </svg>
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 mb-2">
+              {isBreakMode ? 'Rest Break' : activeSession ? 'Persisted Session' : selectedPreset.label}
+            </span>
+
+            <span className="font-mono tabular-nums text-5xl sm:text-6xl font-black text-white tracking-tight">
+              {formatTime(timeLeft)}
+            </span>
+
+            <div className="flex items-center gap-1.5 mt-2">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isRunning
+                    ? 'bg-emerald-400 animate-pulse'
+                    : activeSession
+                    ? 'bg-amber-400'
+                    : 'bg-slate-500'
+                }`}
+              />
+              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                {isRunning
+                  ? isBreakMode
+                    ? 'On Break'
+                    : 'Focusing'
+                  : activeSession
+                  ? 'Paused'
+                  : 'Ready'}
+              </span>
+            </div>
+
+            <span className="text-[11px] text-slate-500 font-medium mt-1 font-mono tabular-nums">
+              {progressPercentage}% elapsed ({Math.floor(elapsedSecondsDisplay / 60)}m done)
+            </span>
+          </div>
+        </div>
+
+        {/* 5. Timer Action Controls */}
+        <div className="flex items-center justify-center gap-3 sm:gap-4 mt-8 flex-wrap">
+          <Button
+            variant="secondary"
+            size="md"
+            icon={activeSession ? XCircle : RotateCcw}
+            onClick={handleStopCancel}
+            disabled={isMutating || (!activeSession && !isBreakMode && timeLeft === initialDurationSeconds)}
+          >
+            {activeSession ? 'Stop & Discard' : isBreakMode ? 'End Break' : 'Reset'}
+          </Button>
+
+          <Button
+            variant="primary"
+            size="lg"
+            icon={isRunning ? Pause : Play}
+            onClick={handleStartPause}
+            disabled={isMutating}
+            className="px-8 text-sm font-bold"
+          >
+            {isMutating
+              ? 'Starting...'
+              : isRunning
+              ? 'Pause'
+              : activeSession
+              ? 'Resume'
+              : 'Start Focus'}
+          </Button>
+
+          {activeSession && !isBreakMode && (
+            <Button
+              variant="outline"
+              size="md"
+              icon={Check}
+              onClick={handleOpenFinishModal}
+              disabled={isMutating}
+              className="border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
+            >
+              Complete Session
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      {/* 6. Recent Focus Sessions */}
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-base font-bold text-white tracking-tight">Recent Focus Sessions</h2>
+          <p className="text-xs text-slate-400">Persisted deep work blocks stored in MongoDB</p>
+        </div>
+
+        {isLoading ? (
+          <div className="py-10 flex items-center justify-center gap-2 text-slate-400 text-xs">
+            <Loader2 className="w-5 h-5 animate-spin text-emerald-500" />
+            <span>Loading session history...</span>
+          </div>
+        ) : recentSessions.length > 0 ? (
+          <div className="space-y-2.5">
+            {recentSessions.map((session) => (
+              <Card
+                key={session.id}
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-white text-sm tracking-tight">{session.label}</h3>
+                    <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400 flex-wrap font-mono tabular-nums">
+                      <span className="capitalize text-slate-300 font-sans font-medium">
+                        {session.mode.replace('_', ' ')}
+                      </span>
+                      <span>•</span>
+                      <span>{session.localDate}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 self-end sm:self-auto">
+                  <Badge variant="emerald" size="sm">
+                    {session.actualFocusMinutes} mins
+                  </Badge>
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={Clock}
+            title="No focus sessions logged yet"
+            description="Start the timer above to record your first verified deep work session."
+            actionLabel="Start 25m Focus"
+            onAction={() => handleSelectPreset(PRESETS[0])}
+          />
+        )}
+      </div>
+
+      {/* 7. SESSION COMPLETION MODAL */}
+      <Modal
+        isOpen={isCompletionModalOpen}
+        onClose={() => setIsCompletionModalOpen(false)}
+        title="Complete Focus Session"
+        subtitle="Minimum 3 minutes required for server-verified completion."
+      >
+        <div className="space-y-4">
+          {modalError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
+          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center">
+            <span className="text-xs uppercase font-extrabold tracking-wider text-emerald-400">Elapsed Time</span>
+            <div className="text-3xl font-black text-white mt-1 font-mono tabular-nums">
+              {Math.floor(elapsedSecondsDisplay / 60)}m {elapsedSecondsDisplay % 60}s
+            </div>
+            <p className="text-xs text-slate-300 mt-1">
+              XP is calculated and capped by the server upon saving.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Session Objective / Subject
+            </label>
+            <input
+              type="text"
+              value={sessionLabel}
+              onChange={(e) => setSessionLabel(e.target.value)}
+              placeholder="e.g. LeetCode Trees & Graphs"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+            <Button variant="danger" size="sm" disabled={isMutating} onClick={handleStopCancel}>
+              Discard Session
+            </Button>
+            <Button variant="primary" size="sm" disabled={isMutating} onClick={handleCompleteSession}>
+              {isMutating ? 'Saving...' : 'Complete & Save'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* 8. CUSTOM DURATION MODAL */}
+      <Modal
+        isOpen={isCustomModalOpen}
+        onClose={() => setIsCustomModalOpen(false)}
+        title="Custom Focus Duration"
+        subtitle="Set a customized study block duration (3 to 180 minutes)."
+      >
+        <form onSubmit={handleSaveCustomDuration} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Duration (3 to 180 Minutes)
+            </label>
+            <input
+              type="number"
+              min="3"
+              max="180"
+              value={customMinutes}
+              onChange={(e) => setCustomMinutes(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-4 gap-2">
+            {[20, 45, 60, 90].map((mins) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => setCustomMinutes(mins)}
+                className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  Number(customMinutes) === mins
+                    ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                }`}
+              >
+                {mins}m
+              </button>
+            ))}
+          </div>
+
+          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+            <Button variant="ghost" size="sm" type="button" onClick={() => setIsCustomModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" type="submit">
+              Set Duration
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  )
+}
+
+export default FocusMode

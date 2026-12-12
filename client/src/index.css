@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #080B11;
+  --color-surface-subtle: #0E121A;
+  --color-surface-card: #131823;
+  --color-surface-elevated: #1A2130;
+  --color-surface-hover: #222B3D;
+
+  --color-border-subtle: rgba(255, 255, 255, 0.05);
+  --color-border-default: rgba(255, 255, 255, 0.08);
+  --color-border-active: rgba(255, 255, 255, 0.16);
+
+  --color-text-primary: #F8FAFC;
+  --color-text-secondary: #94A3B8;
+  --color-text-muted: #64748B;
+
+  --color-brand-emerald: #10B981;
+  --color-brand-muted-emerald: #064E3B;
+  --color-focus-amber: #F59E0B;
+  --color-urgency-red: #EF4444;
+  --color-study-indigo: #6366F1;
+
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-button: 8px;
+  --radius-badge: 6px;
+}
+
+@layer base {
+  :root {
+    --canvas: #080B11;
+    --surface-subtle: #0E121A;
+    --surface-card: #131823;
+    --surface-elevated: #1A2130;
+    --surface-hover: #222B3D;
+
+    --border-subtle: rgba(255, 255, 255, 0.05);
+    --border-default: rgba(255, 255, 255, 0.08);
+    --border-active: rgba(255, 255, 255, 0.16);
+
+    --text-primary: #F8FAFC;
+    --text-secondary: #94A3B8;
+    --text-muted: #64748B;
+
+    --brand-emerald: #10B981;
+    --brand-muted-emerald: #064E3B;
+    --focus-amber: #F59E0B;
+    --urgency-red: #EF4444;
+    --study-indigo: #6366F1;
+
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #080B11;
+    color: #F8FAFC;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Custom Utilities for Academic SaaS Polish */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Dark Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
