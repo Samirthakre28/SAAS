@@ -120,10 +120,10 @@ export const Register = () => {
     <div>
       {/* Title & Subtitle */}
       <div className="mb-6">
-        <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-black text-[var(--text-primary)] tracking-tight">
           Create your account
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400 mt-1">
+        <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
           Join Student OS to build unbreakable academic consistency.
         </p>
       </div>
@@ -148,12 +148,12 @@ export const Register = () => {
         <div>
           <label
             htmlFor="register-name"
-            className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+            className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5"
           >
             Full Name
           </label>
           <div className="relative">
-            <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <User className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="register-name"
               name="name"
@@ -163,10 +163,10 @@ export const Register = () => {
               disabled={isSubmitting}
               onChange={(e) => handleChange('name', e.target.value)}
               placeholder="Alex Chen"
-              className={`w-full bg-slate-950 border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.name
                   ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                  : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
               }`}
             />
           </div>
@@ -182,12 +182,12 @@ export const Register = () => {
         <div>
           <label
             htmlFor="register-username"
-            className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+            className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5"
           >
             Student Username
           </label>
           <div className="relative">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-mono select-none">
+            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs font-mono select-none">
               @
             </span>
             <input
@@ -199,10 +199,10 @@ export const Register = () => {
               disabled={isSubmitting}
               onChange={(e) => handleChange('username', e.target.value)}
               placeholder="alexchen_ai"
-              className={`w-full bg-slate-950 border rounded-xl pl-8 pr-4 py-2.5 text-xs sm:text-sm text-white font-mono placeholder-slate-600 focus:outline-none transition-colors ${
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-8 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] font-mono placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.username
                   ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                  : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
               }`}
             />
           </div>
@@ -218,12 +218,12 @@ export const Register = () => {
         <div>
           <label
             htmlFor="register-email"
-            className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+            className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5"
           >
             Email Address
           </label>
           <div className="relative">
-            <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Mail className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="register-email"
               name="email"
@@ -233,10 +233,10 @@ export const Register = () => {
               disabled={isSubmitting}
               onChange={(e) => handleChange('email', e.target.value)}
               placeholder="alex@university.edu"
-              className={`w-full bg-slate-950 border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.email
                   ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                  : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
               }`}
             />
           </div>
@@ -252,12 +252,12 @@ export const Register = () => {
         <div>
           <label
             htmlFor="register-password"
-            className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+            className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5"
           >
             Password (Min 8 characters)
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="register-password"
               name="password"
@@ -267,16 +267,16 @@ export const Register = () => {
               disabled={isSubmitting}
               onChange={(e) => handleChange('password', e.target.value)}
               placeholder="••••••••"
-              className={`w-full bg-slate-950 border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.password
                   ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                  : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
               }`}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -294,12 +294,12 @@ export const Register = () => {
         <div>
           <label
             htmlFor="register-confirm-password"
-            className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+            className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5"
           >
             Confirm Password
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="register-confirm-password"
               name="confirmPassword"
@@ -309,16 +309,16 @@ export const Register = () => {
               disabled={isSubmitting}
               onChange={(e) => handleChange('confirmPassword', e.target.value)}
               placeholder="••••••••"
-              className={`w-full bg-slate-950 border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.confirmPassword
                   ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                  : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
               }`}
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
               aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
             >
               {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -333,7 +333,7 @@ export const Register = () => {
         </div>
 
         {/* Security / Tier notice */}
-        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-2.5 text-xs text-slate-400">
+        <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center gap-2.5 text-xs text-[var(--text-secondary)]">
           <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-400" />
           <span>Includes free access to core habits and daily planner.</span>
         </div>
@@ -360,7 +360,7 @@ export const Register = () => {
       </form>
 
       {/* Switch to Login */}
-      <div className="mt-6 pt-5 border-t border-slate-800/80 text-center text-xs text-slate-400">
+      <div className="mt-6 pt-5 border-t border-[var(--border-default)] text-center text-xs text-[var(--text-secondary)]">
         Already have an account?{' '}
         <Link to="/login" className="text-emerald-400 font-semibold hover:underline">
           Sign In

@@ -92,7 +92,7 @@ const getCategoryConfig = (category) => {
     case 'personal':
       return { badge: 'rose', text: 'text-rose-400', bg: 'bg-rose-500/10', border: 'border-rose-500/20' }
     default:
-      return { badge: 'default', text: 'text-slate-400', bg: 'bg-slate-800', border: 'border-slate-700' }
+      return { badge: 'default', text: 'text-[var(--text-secondary)]', bg: 'bg-[var(--bg-secondary)]', border: 'border-[var(--border-default)]' }
   }
 }
 
@@ -526,14 +526,14 @@ export const Habits = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">My Habits</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">My Habits</h1>
             {todayLocalDate && (
               <Badge variant="default" size="sm">
                 {todayLocalDate}
               </Badge>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             Consistency beats intensity. Small daily routines compound into academic excellence.
           </p>
         </div>
@@ -606,8 +606,8 @@ export const Habits = () => {
                   onClick={() => setStatusFilter(st.id)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-[#1A2130] text-white border border-white/[0.14]'
-                      : 'text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent'
+                      ? 'bg-[#1A2130] text-[var(--text-primary)] border border-white/[0.14]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/[0.04] border border-transparent'
                   }`}
                 >
                   {st.label}
@@ -633,13 +633,13 @@ export const Habits = () => {
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isSelected
                     ? 'bg-emerald-500 text-slate-950 font-bold'
-                    : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                    : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
                 }`}
               >
                 <span>{cat.label}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isSelected ? 'bg-slate-950/20 text-slate-950 font-extrabold' : 'bg-slate-800 text-slate-400'
+                    isSelected ? 'bg-[var(--bg-secondary)] text-slate-950 font-extrabold' : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                   }`}
                 >
                   {count}
@@ -652,19 +652,19 @@ export const Habits = () => {
         {/* Search & Sort Row */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search habits by name or keyword..."
-              className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-4 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs"
               >
                 Clear
               </button>
@@ -672,14 +672,14 @@ export const Habits = () => {
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-auto">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
+            <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+              <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               <span>Sort:</span>
             </div>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="streak_desc">Highest Streak</option>
               <option value="rate_desc">Completion Rate</option>
@@ -691,7 +691,7 @@ export const Habits = () => {
 
       {/* 4. Loading / Habit Cards Grid / Empty State */}
       {isLoading ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
+        <div className="py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
           <Loader2 className="w-7 h-7 animate-spin text-emerald-500" />
           <p className="text-xs font-medium">Loading your habits...</p>
         </div>
@@ -746,7 +746,7 @@ export const Habits = () => {
                         type="button"
                         onClick={() => openHistoryModal(habit)}
                         title="History & stats"
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-emerald-400 hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
                       >
                         <History className="w-3.5 h-3.5" />
                       </button>
@@ -758,7 +758,7 @@ export const Habits = () => {
                             disabled={isMutating}
                             onClick={() => handleTogglePause(habit)}
                             title={isPaused ? 'Resume habit' : 'Pause habit'}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-400 hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-40"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-amber-400 hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer disabled:opacity-40"
                           >
                             {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
                           </button>
@@ -768,7 +768,7 @@ export const Habits = () => {
                             disabled={isMutating}
                             onClick={() => handleOpenEditModal(habit)}
                             title="Edit habit"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-40"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer disabled:opacity-40"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -778,7 +778,7 @@ export const Habits = () => {
                             disabled={isMutating}
                             onClick={() => setHabitToArchive(habit)}
                             title="Archive habit"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer disabled:opacity-40"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer disabled:opacity-40"
                           >
                             <Archive className="w-3.5 h-3.5" />
                           </button>
@@ -788,9 +788,9 @@ export const Habits = () => {
                   </div>
 
                   {/* Title & Description */}
-                  <h3 className="font-bold text-white text-base tracking-tight mb-1">{habit.title}</h3>
+                  <h3 className="font-bold text-[var(--text-primary)] text-base tracking-tight mb-1">{habit.title}</h3>
                   {habit.description ? (
-                    <p className="text-xs text-slate-400 line-clamp-2 mb-3 leading-relaxed">
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mb-3 leading-relaxed">
                       {habit.description}
                     </p>
                   ) : (
@@ -798,23 +798,23 @@ export const Habits = () => {
                   )}
 
                   {/* Target & Schedule Metadata */}
-                  <div className="flex items-center gap-3 text-xs text-slate-400 mb-3">
+                  <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)] mb-3">
                     <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-slate-500" />
-                      <span className="font-medium text-slate-300 font-mono tabular-nums">
+                      <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <span className="font-medium text-[var(--text-primary)] font-mono tabular-nums">
                         {habit.targetValue} {habit.targetUnit}
                       </span>
                     </div>
-                    <span className="text-slate-600">•</span>
+                    <span className="text-[var(--text-muted)]">•</span>
                     <div className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                      <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                       <span className="capitalize">{habit.scheduleType.replace('_', ' ')}</span>
                     </div>
                   </div>
 
                   {/* Measurable Progress Bar & Controls */}
                   {isMeasurable && habit.status === 'active' && habit.isScheduledToday && (
-                    <div className="mb-4 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+                    <div className="mb-4 p-2.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] space-y-2">
                       <ProgressBar
                         value={actualToday}
                         max={habit.targetValue}
@@ -832,7 +832,7 @@ export const Habits = () => {
                             setMeasurableDrafts((prev) => ({ ...prev, [habit.id]: e.target.value }))
                           }
                           aria-label={`Log ${habit.targetUnit} for ${habit.title}`}
-                          className="w-20 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white font-mono tabular-nums focus:outline-none focus:border-emerald-500"
+                          className="w-20 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg px-2 py-1 text-xs text-[var(--text-primary)] font-mono tabular-nums focus:outline-none focus:border-emerald-500"
                         />
                         <Button
                           variant="secondary"
@@ -856,7 +856,7 @@ export const Habits = () => {
                             disabled={isMutating}
                             onClick={() => handleUndoCheckIn(habit)}
                             title="Undo today's progress"
-                            className="ml-auto p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40"
+                            className="ml-auto p-1 rounded-md text-[var(--text-secondary)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                           </button>
@@ -866,8 +866,8 @@ export const Habits = () => {
                   )}
 
                   {/* Weekly Progress Strip (Real HabitLog Data) */}
-                  <div className="mb-4 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80">
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold mb-2">
+                  <div className="mb-4 p-2.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                    <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)] font-semibold mb-2">
                       <span className="uppercase tracking-wider">Weekly Rhythm</span>
                       <span className="text-emerald-400 font-bold font-mono tabular-nums">
                         {habit.completionRate ?? 100}% rate
@@ -878,7 +878,7 @@ export const Habits = () => {
                         <div key={day.date} className="flex flex-col items-center gap-1">
                           <span
                             className={`text-[9px] font-bold ${
-                              day.isToday ? 'text-emerald-400' : 'text-slate-500'
+                              day.isToday ? 'text-emerald-400' : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {day.day}
@@ -890,8 +890,8 @@ export const Habits = () => {
                                 : day.isToday
                                 ? 'border border-dashed border-emerald-500/60 bg-emerald-500/10 text-emerald-400'
                                 : day.scheduled && !day.isFuture
-                                ? 'bg-slate-800/80 text-slate-600 border border-slate-700/50'
-                                : 'bg-slate-900/40 text-slate-700'
+                                ? 'bg-[var(--bg-secondary)] text-[var(--text-muted)] border border-[var(--border-default)]'
+                                : 'bg-[var(--bg-surface)] text-slate-700'
                             }`}
                             title={`${day.date} (${day.day}): ${day.status}`}
                           >
@@ -910,20 +910,20 @@ export const Habits = () => {
                 </div>
 
                 {/* Bottom Row: Best Streak + Daily Completion Interaction */}
-                <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono tabular-nums">
-                    <Award className="w-3.5 h-3.5 text-slate-600" />
+                <div className="pt-3 border-t border-[var(--border-default)] flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
+                    <Award className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     <span>
-                      Best: <strong className="text-slate-400">{habit.longestStreak ?? 0}d</strong>
+                      Best: <strong className="text-[var(--text-secondary)]">{habit.longestStreak ?? 0}d</strong>
                     </span>
                   </div>
 
                   {habit.status !== 'active' ? (
-                    <span className="text-[11px] font-medium text-slate-500 capitalize">
+                    <span className="text-[11px] font-medium text-[var(--text-muted)] capitalize">
                       {habit.status}
                     </span>
                   ) : !habit.isScheduledToday ? (
-                    <span className="text-[11px] font-medium text-slate-500">Rest Day</span>
+                    <span className="text-[11px] font-medium text-[var(--text-muted)]">Rest Day</span>
                   ) : isMeasurable ? (
                     <button
                       type="button"
@@ -936,7 +936,7 @@ export const Habits = () => {
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
                         habit.completedToday
                           ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/20'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                          : 'bg-[var(--bg-secondary)] hover:bg-slate-700 text-[var(--text-primary)] border border-[var(--border-default)]'
                       }`}
                     >
                       {habit.completedToday ? (
@@ -946,7 +946,7 @@ export const Habits = () => {
                         </>
                       ) : (
                         <>
-                          <Circle className="w-4 h-4 text-slate-400" />
+                          <Circle className="w-4 h-4 text-[var(--text-secondary)]" />
                           <span>Complete ({habit.targetValue})</span>
                         </>
                       )}
@@ -959,7 +959,7 @@ export const Habits = () => {
                       className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
                         habit.completedToday
                           ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/20'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                          : 'bg-[var(--bg-secondary)] hover:bg-slate-700 text-[var(--text-primary)] border border-[var(--border-default)]'
                       }`}
                     >
                       {isMutating ? (
@@ -971,7 +971,7 @@ export const Habits = () => {
                         </>
                       ) : (
                         <>
-                          <Circle className="w-4 h-4 text-slate-400" />
+                          <Circle className="w-4 h-4 text-[var(--text-secondary)]" />
                           <span>Check In</span>
                         </>
                       )}
@@ -1032,7 +1032,7 @@ export const Habits = () => {
 
           {/* Title */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
               Habit Title <span className="text-rose-400">*</span>
             </label>
             <input
@@ -1043,8 +1043,8 @@ export const Habits = () => {
                 setFormData({ ...formData, title: e.target.value })
                 if (formErrors.title) setFormErrors({ ...formErrors, title: null })
               }}
-              className={`w-full bg-slate-950 border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
-                formErrors.title ? 'border-rose-500 focus:border-rose-500' : 'border-slate-800 focus:border-emerald-500'
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
+                formErrors.title ? 'border-rose-500 focus:border-rose-500' : 'border-[var(--border-default)] focus:border-emerald-500'
               }`}
             />
             {formErrors.title && (
@@ -1057,24 +1057,24 @@ export const Habits = () => {
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Description (Optional)</label>
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Description (Optional)</label>
             <textarea
               rows="2"
               placeholder="e.g. Solve 1 medium LeetCode problem block before morning classes"
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
             />
           </div>
 
           {/* Category & Icon Picker */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Category</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Category</label>
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 capitalize cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 capitalize cursor-pointer"
               >
                 {CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -1085,7 +1085,7 @@ export const Habits = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Icon Visual</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Icon Visual</label>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                 {ICON_OPTIONS.map((item) => {
                   const ItemIcon = item.icon
@@ -1099,7 +1099,7 @@ export const Habits = () => {
                       className={`p-2 rounded-lg border transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
-                          : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       <ItemIcon className="w-4 h-4" />
@@ -1112,7 +1112,7 @@ export const Habits = () => {
 
           {/* Habit Type: Boolean vs Measurable */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Tracking Type</label>
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Tracking Type</label>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { id: 'boolean', label: 'Yes / No (Boolean)' },
@@ -1137,7 +1137,7 @@ export const Habits = () => {
                   className={`py-2 px-3 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer ${
                     formData.habitType === ht.id
                       ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 font-bold'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                   }`}
                 >
                   {ht.label}
@@ -1150,7 +1150,7 @@ export const Habits = () => {
           {formData.habitType === 'measurable' && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
                   Target Value <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -1158,7 +1158,7 @@ export const Habits = () => {
                   min="1"
                   value={formData.targetValue}
                   onChange={(e) => setFormData({ ...formData, targetValue: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 />
                 {formErrors.targetValue && (
                   <p className="text-[11px] text-rose-400 mt-1">{formErrors.targetValue}</p>
@@ -1166,7 +1166,7 @@ export const Habits = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
                   Unit of Measure <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -1174,7 +1174,7 @@ export const Habits = () => {
                   placeholder="e.g. minutes, pages, litres"
                   value={formData.targetUnit}
                   onChange={(e) => setFormData({ ...formData, targetUnit: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 />
                 {formErrors.targetUnit && (
                   <p className="text-[11px] text-rose-400 mt-1">{formErrors.targetUnit}</p>
@@ -1185,7 +1185,7 @@ export const Habits = () => {
 
           {/* Schedule Type */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Schedule Rhythm</label>
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Schedule Rhythm</label>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { id: 'daily', label: 'Daily (7 Days)' },
@@ -1199,7 +1199,7 @@ export const Habits = () => {
                   className={`py-2 px-2 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer ${
                     formData.scheduleType === sch.id
                       ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 font-bold'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                   }`}
                 >
                   {sch.label}
@@ -1211,7 +1211,7 @@ export const Habits = () => {
           {/* Weekday Selection (For Custom Weekly) */}
           {formData.scheduleType === 'custom_weekly' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
                 Select Active Days <span className="text-rose-400">*</span>
               </label>
               <div className="grid grid-cols-7 gap-1.5">
@@ -1225,7 +1225,7 @@ export const Habits = () => {
                       className={`py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                         isDaySelected
                           ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-sm'
-                          : 'bg-slate-950 border-slate-800 text-slate-500 hover:border-slate-700'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-muted)] hover:border-[var(--border-default)]'
                       }`}
                     >
                       {wd.full}
@@ -1245,22 +1245,22 @@ export const Habits = () => {
           {/* Start Date, End Date & Reminder Time */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Start Date</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Start Date</label>
               <input
                 type="date"
                 value={formData.startDate}
                 onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">End Date (Opt)</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">End Date (Opt)</label>
               <input
                 type="date"
                 value={formData.endDate}
                 onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
               />
               {formErrors.endDate && (
                 <p className="text-[11px] text-rose-400 mt-1">{formErrors.endDate}</p>
@@ -1268,18 +1268,18 @@ export const Habits = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Reminder Time</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Reminder Time</label>
               <input
                 type="time"
                 value={formData.reminderTime}
                 onChange={(e) => setFormData({ ...formData, reminderTime: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
               />
             </div>
           </div>
 
           {/* Modal Actions */}
-          <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
+          <div className="pt-4 border-t border-[var(--border-default)] flex justify-end gap-3">
             <Button variant="ghost" size="sm" type="button" onClick={() => setIsFormModalOpen(false)}>
               Cancel
             </Button>
@@ -1300,12 +1300,12 @@ export const Habits = () => {
           <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-950/30 border border-rose-900/50 text-rose-300 text-xs leading-relaxed">
             <AlertCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
             <p>
-              Are you sure you want to archive <strong className="text-white font-bold">&quot;{habitToArchive?.title}&quot;</strong>?
+              Are you sure you want to archive <strong className="text-[var(--text-primary)] font-bold">&quot;{habitToArchive?.title}&quot;</strong>?
               Archived habits are hidden from your daily list and cannot be edited or resumed, while preserving past logs.
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-default)]">
             <Button variant="ghost" size="sm" onClick={() => setHabitToArchive(null)}>
               Cancel
             </Button>
@@ -1325,7 +1325,7 @@ export const Habits = () => {
         maxWidth="max-w-xl"
       >
         {isLoadingHistory ? (
-          <div className="py-10 flex flex-col items-center justify-center gap-2 text-slate-400">
+          <div className="py-10 flex flex-col items-center justify-center gap-2 text-[var(--text-secondary)]">
             <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
             <span className="text-xs">Loading logs and statistics...</span>
           </div>
@@ -1338,26 +1338,26 @@ export const Habits = () => {
           <div className="space-y-4">
             {historyStats && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <p className="text-[10px] text-slate-400">Current Streak</p>
+                <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <p className="text-[10px] text-[var(--text-secondary)]">Current Streak</p>
                   <p className="text-lg font-bold text-amber-400 font-mono tabular-nums">
                     {historyStats.currentStreak}d
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <p className="text-[10px] text-slate-400">Longest Streak</p>
-                  <p className="text-lg font-bold text-white font-mono tabular-nums">
+                <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <p className="text-[10px] text-[var(--text-secondary)]">Longest Streak</p>
+                  <p className="text-lg font-bold text-[var(--text-primary)] font-mono tabular-nums">
                     {historyStats.longestStreak}d
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <p className="text-[10px] text-slate-400">Completed Days</p>
+                <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <p className="text-[10px] text-[var(--text-secondary)]">Completed Days</p>
                   <p className="text-lg font-bold text-emerald-400 font-mono tabular-nums">
                     {historyStats.totalCompletedScheduledDays}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <p className="text-[10px] text-slate-400">Completion Rate</p>
+                <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <p className="text-[10px] text-[var(--text-secondary)]">Completion Rate</p>
                   <p className="text-lg font-bold text-blue-400 font-mono tabular-nums">
                     {historyStats.completionRate}%
                   </p>
@@ -1366,11 +1366,11 @@ export const Habits = () => {
             )}
 
             <div>
-              <h4 className="text-xs font-semibold text-slate-300 mb-2">
+              <h4 className="text-xs font-semibold text-[var(--text-primary)] mb-2">
                 Recorded Logs (Last 30 Days)
               </h4>
               {historyLogs.length === 0 ? (
-                <p className="text-xs text-slate-400 p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-center">
+                <p className="text-xs text-[var(--text-secondary)] p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-center">
                   No check-in logs recorded in this period yet.
                 </p>
               ) : (
@@ -1378,10 +1378,10 @@ export const Habits = () => {
                   {historyLogs.map((log) => (
                     <div
                       key={log.id}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs"
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="font-mono tabular-nums text-slate-200 font-semibold">
+                        <span className="font-mono tabular-nums text-[var(--text-primary)] font-semibold">
                           {log.scheduledDate}
                         </span>
                         <Badge
@@ -1397,7 +1397,7 @@ export const Habits = () => {
                           {log.status}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-3 text-slate-400 font-mono tabular-nums">
+                      <div className="flex items-center gap-3 text-[var(--text-secondary)] font-mono tabular-nums">
                         <span>
                           {log.actualValue} {historyHabit?.targetUnit}
                         </span>

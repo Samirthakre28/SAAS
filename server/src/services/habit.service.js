@@ -6,6 +6,7 @@ import {
   normalizeTimeZone
 } from '../utils/date.js'
 import { AppError } from '../utils/errors.js'
+import { getUserEntitlement } from './subscription.service.js'
 import {
   calculateHabitStreaks,
   isDateScheduledForHabit,
@@ -61,6 +62,18 @@ export const sanitizeHabit = (habitDoc, todayLocalDate = null) => {
  * @returns {Promise<object>}
  */
 export const createHabit = async ({ userId, userTimeZone, payload }) => {
+  const entitlement = await getUserEntitlement(userId)
+  if (!entitlement.isPremium && entitlement.activeHabitsLimit !== null) {
+    const activeCount = await Habit.countDocuments({ userId, status: 'active' })
+    if (activeCount >= entitlement.activeHabitsLimit) {
+      throw new AppError(
+        `Free plan supports up to ${entitlement.activeHabitsLimit} active habits. Upgrade to a Student OS Pass for unlimited habits.`,
+        403,
+        'FREE_HABIT_LIMIT_REACHED'
+      )
+    }
+  }
+
   const tz = normalizeTimeZone(userTimeZone)
   const todayLocalDate = getTodayLocalDate(tz)
 

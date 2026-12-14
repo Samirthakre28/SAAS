@@ -1,25 +1,59 @@
 import React from 'react'
 import { Link, Outlet } from 'react-router-dom'
-import { Sparkles } from 'lucide-react'
+import { Sparkles, Sun, Moon, Monitor } from 'lucide-react'
+import { useTheme } from '../hooks/useTheme.js'
 
 export const AuthLayout = () => {
+  const { themeMode, setThemeMode } = useTheme()
+
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
-      {/* Background radial gradient glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-emerald-500/10 blur-[120px] rounded-full pointer-events-none" />
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-center items-center px-4 py-12 relative">
+      {/* Subtle Top-Right Theme Toggle */}
+      <div className="fixed top-4 right-4 flex items-center p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] shadow-sm">
+        {[
+          { id: 'light', icon: Sun, label: 'Light theme' },
+          { id: 'dark', icon: Moon, label: 'Dark theme' },
+          { id: 'system', icon: Monitor, label: 'System theme' }
+        ].map((item) => {
+          const Icon = item.icon
+          const active = themeMode === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={item.label}
+              onClick={() => setThemeMode(item.id)}
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          )
+        })}
+      </div>
 
       <div className="w-full max-w-md z-10">
         <div className="flex flex-col items-center mb-8">
-          <Link to="/" className="flex items-center gap-2 mb-2 group">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-6 h-6 text-slate-950" />
+          <Link to="/" className="flex items-center gap-2.5 mb-2 group">
+            <div className="h-9 w-9 rounded-xl bg-[#10B981] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <Sparkles className="w-5 h-5 text-white" />
             </div>
-            <span className="font-bold text-2xl tracking-tight text-white">Student OS</span>
+            <span className="font-bold text-2xl tracking-tight text-[var(--text-primary)]">
+              Student OS
+            </span>
           </Link>
-          <p className="text-slate-400 text-sm">Plan. Execute. Track. Compete. Improve.</p>
+          <p className="text-[var(--text-secondary)] text-sm">
+            Calm. Focused. Intentional.
+          </p>
         </div>
 
-        <div className="bg-slate-900/60 border border-slate-800 backdrop-blur-xl p-6 sm:p-8 rounded-2xl shadow-2xl">
+        <div
+          style={{ boxShadow: 'var(--shadow-card)' }}
+          className="bg-[var(--bg-surface)] border border-[var(--border-default)] p-6 sm:p-8 rounded-2xl"
+        >
           <Outlet />
         </div>
       </div>

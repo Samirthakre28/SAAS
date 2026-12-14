@@ -3,12 +3,6 @@ import { X } from 'lucide-react'
 
 /**
  * Modal Component — Accessible Dialog Overlay
- * 
- * Features:
- * - 16px radius (rounded-2xl)
- * - Elevated surface (#1A2130) with clean hairline border
- * - Refined atmospheric backdrop blur
- * - Keyboard escape listener & body scroll lock
  */
 export const Modal = ({
   isOpen,
@@ -40,37 +34,34 @@ export const Modal = ({
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-150"
     >
-      {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-[#080B11]/80 backdrop-blur-md transition-opacity"
+        className="fixed inset-0 bg-black/40 dark:bg-black/65 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
-      {/* Dialog Frame */}
       <div
-        className={`relative w-full ${maxWidth} bg-[#1A2130] border border-white/[0.10] rounded-2xl shadow-2xl overflow-hidden z-10 transition-all`}
+        style={{ boxShadow: 'var(--shadow-modal)' }}
+        className={`relative w-full ${maxWidth} bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl overflow-hidden z-10 transition-all`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-white/[0.08] bg-[#131823]/60">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--border-default)] bg-[var(--bg-secondary)]/45">
           <div>
-            <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC] tracking-tight">
+            <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight">
               {title}
             </h2>
-            {subtitle && <p className="text-xs text-[#94A3B8] mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.08] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)]/50 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="p-5 sm:p-6 max-h-[80vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 max-h-[80vh] overflow-y-auto text-[var(--text-primary)]">
           {children}
         </div>
       </div>

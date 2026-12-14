@@ -88,9 +88,9 @@ const getPriorityConfig = (priority) => {
     case 'medium':
       return { label: 'Medium', badge: 'blue', bg: 'bg-blue-500/10', text: 'text-blue-400', border: 'border-blue-500/30' }
     case 'low':
-      return { label: 'Low', badge: 'default', bg: 'bg-slate-800', text: 'text-slate-400', border: 'border-slate-700' }
+      return { label: 'Low', badge: 'default', bg: 'bg-[var(--bg-secondary)]', text: 'text-[var(--text-secondary)]', border: 'border-[var(--border-default)]' }
     default:
-      return { label: 'Normal', badge: 'default', bg: 'bg-slate-800', text: 'text-slate-400', border: 'border-slate-700' }
+      return { label: 'Normal', badge: 'default', bg: 'bg-[var(--bg-secondary)]', text: 'text-[var(--text-secondary)]', border: 'border-[var(--border-default)]' }
   }
 }
 
@@ -464,8 +464,8 @@ export const Planner = () => {
               </Badge>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Daily Planner</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">Daily Planner</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             Prioritize high-impact deliverables, manage due dates, and clear daily bottlenecks.
           </p>
         </div>
@@ -516,7 +516,7 @@ export const Planner = () => {
           value={overdueTasksCount}
           subtitle={overdueTasksCount > 0 ? 'Requires attention' : 'All up to date'}
           icon={AlertTriangle}
-          iconColor={overdueTasksCount > 0 ? 'text-rose-400' : 'text-slate-500'}
+          iconColor={overdueTasksCount > 0 ? 'text-rose-400' : 'text-[var(--text-muted)]'}
           change={overdueTasksCount > 0 ? 'Urgent' : 'Clear'}
           changeType={overdueTasksCount > 0 ? 'negative' : 'positive'}
         />
@@ -537,7 +537,7 @@ export const Planner = () => {
           <div className="flex items-center gap-2.5">
             <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
             <p className="text-xs text-rose-300">
-              You have <strong className="font-bold text-white">{overdueTasksCount} overdue task{overdueTasksCount > 1 ? 's' : ''}</strong> from past days. Clear them to protect your productivity score.
+              You have <strong className="font-bold text-[var(--text-primary)]">{overdueTasksCount} overdue task{overdueTasksCount > 1 ? 's' : ''}</strong> from past days. Clear them to protect your productivity score.
             </p>
           </div>
           <button
@@ -555,7 +555,7 @@ export const Planner = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-emerald-400" />
-            <span className="text-xs font-bold text-white uppercase tracking-wider">Week Navigator</span>
+            <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">Week Navigator</span>
             {selectedDate && selectedDate !== todayLocalDate && (
               <span className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md font-semibold font-mono tabular-nums">
                 Viewing {selectedDate}
@@ -567,7 +567,7 @@ export const Planner = () => {
               type="button"
               onClick={() => handleShiftWeek(-7)}
               title="Previous week"
-              className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              className="p-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -581,7 +581,7 @@ export const Planner = () => {
               className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                 selectedDate === todayLocalDate
                   ? 'text-emerald-400 bg-emerald-500/10'
-                  : 'text-slate-400 hover:text-white bg-slate-800'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-secondary)]'
               }`}
             >
               Jump to Today
@@ -590,7 +590,7 @@ export const Planner = () => {
               type="button"
               onClick={() => handleShiftWeek(7)}
               title="Next week"
-              className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              className="p-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -618,22 +618,22 @@ export const Planner = () => {
                     ? 'bg-emerald-500 text-slate-950 border-emerald-500 font-bold'
                     : day.isToday
                     ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
-                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-white'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className={`text-[10px] uppercase font-semibold ${isSelected ? 'text-slate-950' : 'text-slate-500'}`}>
+                <span className={`text-[10px] uppercase font-semibold ${isSelected ? 'text-slate-950' : 'text-[var(--text-muted)]'}`}>
                   {day.dayShort}
                 </span>
-                <span className={`text-sm sm:text-base font-extrabold my-0.5 font-mono tabular-nums ${isSelected ? 'text-slate-950' : 'text-white'}`}>
+                <span className={`text-sm sm:text-base font-extrabold my-0.5 font-mono tabular-nums ${isSelected ? 'text-slate-950' : 'text-[var(--text-primary)]'}`}>
                   {day.dayNumber}
                 </span>
 
                 <div className="flex items-center gap-1 h-2 mt-0.5">
                   {dayTasks.length > 0 ? (
                     hasPending ? (
-                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-slate-950' : 'bg-emerald-400'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--bg-secondary)]' : 'bg-emerald-400'}`} />
                     ) : (
-                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-slate-950/60' : 'bg-slate-600'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--bg-secondary)]' : 'bg-slate-600'}`} />
                     )
                   ) : (
                     <span className="w-1.5 h-1.5" />
@@ -646,7 +646,7 @@ export const Planner = () => {
       </Card>
 
       {/* 4. Section Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-800 scrollbar-none">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[var(--border-default)] scrollbar-none">
         {[
           {
             id: 'today',
@@ -689,7 +689,7 @@ export const Planner = () => {
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isActive
                   ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
               }`}
             >
               <span>{tab.label}</span>
@@ -699,7 +699,7 @@ export const Planner = () => {
                     ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                     : isActive
                     ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-slate-800 text-slate-400'
+                    : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                 }`}
               >
                 {tab.count}
@@ -712,19 +712,19 @@ export const Planner = () => {
       {/* 5. Search, Filter & Sort Controls */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search deliverables, notes, or linked habits..."
-            className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+            className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs"
             >
               Clear
             </button>
@@ -735,7 +735,7 @@ export const Planner = () => {
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
@@ -747,7 +747,7 @@ export const Planner = () => {
           <select
             value={selectedPriority}
             onChange={(e) => setSelectedPriority(e.target.value)}
-            className="bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             {PRIORITIES.map((p) => (
               <option key={p.id} value={p.id}>
@@ -756,12 +756,12 @@ export const Planner = () => {
             ))}
           </select>
 
-          <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-xl px-2 py-1">
-            <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
+          <div className="flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-2 py-1">
+            <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-200 focus:outline-none cursor-pointer pr-1"
+              className="bg-transparent text-xs font-semibold text-[var(--text-primary)] focus:outline-none cursor-pointer pr-1"
             >
               <option value="due_time">Due Date & Time</option>
               <option value="priority">Priority</option>
@@ -774,7 +774,7 @@ export const Planner = () => {
 
       {/* 6. Loading / Task List / Empty State */}
       {isLoading ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
+        <div className="py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
           <Loader2 className="w-7 h-7 animate-spin text-emerald-500" />
           <p className="text-xs font-medium">Loading your planner tasks...</p>
         </div>
@@ -807,7 +807,7 @@ export const Planner = () => {
                     className={`mt-0.5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${
                       isCompleted
                         ? 'text-emerald-400 hover:text-emerald-300'
-                        : 'text-slate-500 hover:text-emerald-400'
+                        : 'text-[var(--text-muted)] hover:text-emerald-400'
                     }`}
                   >
                     {isMutating ? (
@@ -823,7 +823,7 @@ export const Planner = () => {
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3
                         className={`font-semibold text-sm tracking-tight break-words ${
-                          isCompleted ? 'line-through text-slate-500' : 'text-white'
+                          isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
                         }`}
                       >
                         {task.title}
@@ -836,12 +836,12 @@ export const Planner = () => {
                     </div>
 
                     {task.notes && (
-                      <p className={`text-xs mt-1 leading-relaxed line-clamp-2 ${isCompleted ? 'text-slate-600' : 'text-slate-400'}`}>
+                      <p className={`text-xs mt-1 leading-relaxed line-clamp-2 ${isCompleted ? 'text-[var(--text-muted)]' : 'text-[var(--text-secondary)]'}`}>
                         {task.notes}
                       </p>
                     )}
 
-                    <div className="flex items-center gap-3 text-xs text-slate-400 mt-2.5 flex-wrap">
+                    <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)] mt-2.5 flex-wrap">
                       <Badge variant={priorityConfig.badge} size="sm">
                         {priorityConfig.label}
                       </Badge>
@@ -850,8 +850,8 @@ export const Planner = () => {
                         {task.category}
                       </Badge>
 
-                      <span className="flex items-center gap-1 text-[11px] text-slate-400 font-mono tabular-nums">
-                        <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                      <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)] font-mono tabular-nums">
+                        <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                         <span>{task.scheduledDate}</span>
                       </span>
 
@@ -867,8 +867,8 @@ export const Planner = () => {
                       )}
 
                       {task.estimatedDurationMinutes && (
-                        <span className="flex items-center gap-1 text-[11px] text-slate-400 font-mono tabular-nums">
-                          <Timer className="w-3.5 h-3.5 text-slate-500" />
+                        <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)] font-mono tabular-nums">
+                          <Timer className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                           <span>{task.estimatedDurationMinutes} mins</span>
                         </span>
                       )}
@@ -883,13 +883,13 @@ export const Planner = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 self-end sm:self-center shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800/80">
+                <div className="flex items-center gap-1 self-end sm:self-center shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-[var(--border-default)]">
                   <button
                     type="button"
                     disabled={isMutating}
                     onClick={() => handleOpenEditModal(task)}
                     title="Edit task"
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-40"
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer disabled:opacity-40"
                   >
                     <Edit2 className="w-4 h-4" />
                   </button>
@@ -898,7 +898,7 @@ export const Planner = () => {
                     disabled={isMutating}
                     onClick={() => setTaskToDelete(task)}
                     title="Delete task"
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer disabled:opacity-40"
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer disabled:opacity-40"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -967,7 +967,7 @@ export const Planner = () => {
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
               Task Title <span className="text-rose-400">*</span>
             </label>
             <input
@@ -978,8 +978,8 @@ export const Planner = () => {
                 setFormData({ ...formData, title: e.target.value })
                 if (formErrors.title) setFormErrors({ ...formErrors, title: null })
               }}
-              className={`w-full bg-slate-950 border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
-                formErrors.title ? 'border-rose-500 focus:border-rose-500' : 'border-slate-800 focus:border-emerald-500'
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
+                formErrors.title ? 'border-rose-500 focus:border-rose-500' : 'border-[var(--border-default)] focus:border-emerald-500'
               }`}
             />
             {formErrors.title && (
@@ -991,19 +991,19 @@ export const Planner = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Notes & Details (Optional)</label>
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Notes & Details (Optional)</label>
             <textarea
               rows="2"
               placeholder="Key submission guidelines, lecture slide links, or problem indices"
               value={formData.notes}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
                 Due Date <span className="text-rose-400">*</span>
               </label>
               <input
@@ -1013,8 +1013,8 @@ export const Planner = () => {
                   setFormData({ ...formData, scheduledDate: e.target.value })
                   if (formErrors.scheduledDate) setFormErrors({ ...formErrors, scheduledDate: null })
                 }}
-                className={`w-full bg-slate-950 border rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none ${
-                  formErrors.scheduledDate ? 'border-rose-500' : 'border-slate-800 focus:border-emerald-500'
+                className={`w-full bg-[var(--bg-secondary)] border rounded-xl px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none ${
+                  formErrors.scheduledDate ? 'border-rose-500' : 'border-[var(--border-default)] focus:border-emerald-500'
                 }`}
               />
               {formErrors.scheduledDate && (
@@ -1023,23 +1023,23 @@ export const Planner = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Due Time (Opt)</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Due Time (Opt)</label>
               <input
                 type="time"
                 value={formData.dueTime}
                 onChange={(e) => setFormData({ ...formData, dueTime: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Priority</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Priority</label>
               <select
                 value={formData.priority}
                 onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
               >
                 <option value="urgent_important">Urgent & Important</option>
                 <option value="high">High Priority</option>
@@ -1049,11 +1049,11 @@ export const Planner = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Category</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Category</label>
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 capitalize cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 capitalize cursor-pointer"
               >
                 {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1066,7 +1066,7 @@ export const Planner = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
                 Estimated Duration (Minutes) <span className="text-rose-400">*</span>
               </label>
               <input
@@ -1076,7 +1076,7 @@ export const Planner = () => {
                 step="5"
                 value={formData.estimatedDurationMinutes}
                 onChange={(e) => setFormData({ ...formData, estimatedDurationMinutes: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
               />
               {formErrors.estimatedDurationMinutes && (
                 <p className="text-[11px] text-rose-400 mt-1">{formErrors.estimatedDurationMinutes}</p>
@@ -1084,11 +1084,11 @@ export const Planner = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Link to Habit (Opt)</label>
+              <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Link to Habit (Opt)</label>
               <select
                 value={formData.habitId}
                 onChange={(e) => setFormData({ ...formData, habitId: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
               >
                 <option value="">No habit linked</option>
                 {habits.map((h) => (
@@ -1100,7 +1100,7 @@ export const Planner = () => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
+          <div className="pt-4 border-t border-[var(--border-default)] flex justify-end gap-3">
             <Button variant="ghost" size="sm" type="button" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
@@ -1121,12 +1121,12 @@ export const Planner = () => {
           <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-950/30 border border-rose-900/50 text-rose-300 text-xs leading-relaxed">
             <AlertCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
             <p>
-              Are you sure you want to delete <strong className="text-white font-bold">&quot;{taskToDelete?.title}&quot;</strong>?
+              Are you sure you want to delete <strong className="text-[var(--text-primary)] font-bold">&quot;{taskToDelete?.title}&quot;</strong>?
               This task will be permanently removed from your planner.
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-default)]">
             <Button variant="ghost" size="sm" onClick={() => setTaskToDelete(null)}>
               Cancel
             </Button>

@@ -1,158 +1,287 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect, useCallback } from 'react'
 import {
   Users,
   Search,
   UserPlus,
-  Flame,
   Check,
   X,
   Shield,
   Trophy,
-  ArrowUp,
-  ArrowDown,
-  Minus,
   AlertCircle,
-  UserCheck
+  UserCheck,
+  Loader2
 } from 'lucide-react'
 import { Card } from '../components/ui/Card.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
 import { Modal } from '../components/ui/Modal.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
-import {
-  mockUser,
-  mockLeaderboard,
-  mockFriends as initialMockFriends,
-  mockFriendRequests as initialMockFriendRequests,
-  mockOutgoingRequests as initialMockOutgoingRequests,
-  mockDiscoverUsers
-} from '../data/mockData.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { friendsApi, leaderboardApi, xpApi, getApiErrorMessage } from '../services/api.js'
+
+const AvatarChip = ({ user, size = 'md' }) => {
+  const dims = size === 'lg' ? 'w-14 h-14 text-lg' : size === 'sm' ? 'w-9 h-9 text-xs' : 'w-11 h-11 text-sm'
+  if (user?.avatarUrl) {
+    return (
+      <img
+        src={user.avatarUrl}
+        alt={user.displayName || user.username}
+        className={`${dims} rounded-full object-cover border border-[var(--border-default)] shrink-0`}
+      />
+    )
+  }
+  const initial = (user?.displayName || user?.username || 'S').charAt(0).toUpperCase()
+  return (
+    <div
+      className={`${dims} rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-bold text-emerald-400 shrink-0`}
+    >
+      {initial}
+    </div>
+  )
+}
 
 export const Friends = () => {
+  const { user: authUser } = useAuth()
   const [activeTab, setActiveTab] = useState('friends') // 'friends' | 'leaderboard' | 'requests'
   const [leaderboardScope, setLeaderboardScope] = useState('friends') // 'friends' | 'global'
 
-  // Friends & Requests Local State
-  const [friendsList, setFriendsList] = useState(initialMockFriends)
-  const [incomingRequests, setIncomingRequests] = useState(initialMockFriendRequests)
-  const [outgoingRequests, setOutgoingRequests] = useState(initialMockOutgoingRequests)
-  const [searchFriendQuery, setSearchFriendQuery] = useState('')
+  const [friendsList, setFriendsList] = useState([])
+  const [incomingRequests, setIncomingRequests] = useState([])
+  const [outgoingRequests, setOutgoingRequests] = useState([])
+  const [leaderboardData, setLeaderboardData] = useState(null)
+  const [xpData, setXpData] = useState(null)
 
-  // Add Friend Modal State
+  const [loading, setLoading] = useState(true)
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [actionBusyId, setActionBusyId] = useState(null)
+
+  const [searchFriendQuery, setSearchFriendQuery] = useState('')
   const [isAddFriendModalOpen, setIsAddFriendModalOpen] = useState(false)
   const [addFriendSearchQuery, setAddFriendSearchQuery] = useState('')
-  const [sentRequestUsernames, setSentRequestUsernames] = useState(new Set(['vikram_m']))
+  const [searchResults, setSearchResults] = useState([])
+  const [searchingUsers, setSearchingUsers] = useState(false)
+  const [modalError, setModalError] = useState('')
 
-  // View Profile Modal State
   const [viewingProfile, setViewingProfile] = useState(null)
-
-  // Remove Friend Confirmation Modal State
   const [friendToRemove, setFriendToRemove] = useState(null)
 
-  // Filter Friends by Search Query
+  const loadFriendsAndXp = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [friendsRes, xpRes] = await Promise.all([
+        friendsApi.list(),
+        xpApi.getSummary({ limit: 5 })
+      ])
+      const fData = friendsRes.data?.data || {}
+      setFriendsList(fData.friends || [])
+      setIncomingRequests(fData.incomingRequests || [])
+      setOutgoingRequests(fData.outgoingRequests || [])
+      setXpData(xpRes.data?.data || null)
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to load friends data.'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  const loadLeaderboard = useCallback(async (scope) => {
+    setLeaderboardLoading(true)
+    try {
+      const res = await leaderboardApi.getWeekly({ scope, limit: 50 })
+      setLeaderboardData(res.data?.data || null)
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to load weekly leaderboard.'))
+    } finally {
+      setLeaderboardLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([friendsApi.list(), xpApi.getSummary({ limit: 5 })])
+      .then(([friendsRes, xpRes]) => {
+        if (cancelled) return
+        const fData = friendsRes.data?.data || {}
+        setFriendsList(fData.friends || [])
+        setIncomingRequests(fData.incomingRequests || [])
+        setOutgoingRequests(fData.outgoingRequests || [])
+        setXpData(xpRes.data?.data || null)
+        setError('')
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(getApiErrorMessage(err, 'Failed to load friends data.'))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    leaderboardApi
+      .getWeekly({ scope: leaderboardScope, limit: 50 })
+      .then((res) => {
+        if (!cancelled) {
+          setLeaderboardData(res.data?.data || null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(getApiErrorMessage(err, 'Failed to load weekly leaderboard.'))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLeaderboardLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [leaderboardScope])
+
+  useEffect(() => {
+    if (!isAddFriendModalOpen) return
+    const q = addFriendSearchQuery.trim().replace(/^@+/, '')
+    if (q.length < 2) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      setSearchingUsers(true)
+      setModalError('')
+      try {
+        const res = await friendsApi.search(q)
+        if (!cancelled) {
+          setSearchResults(res.data?.data?.users || [])
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setModalError(getApiErrorMessage(err, 'Failed to search students.'))
+        }
+      } finally {
+        if (!cancelled) setSearchingUsers(false)
+      }
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [addFriendSearchQuery, isAddFriendModalOpen])
+
   const filteredFriends = useMemo(() => {
     if (!searchFriendQuery.trim()) return friendsList
     const q = searchFriendQuery.toLowerCase()
     return friendsList.filter(
       (f) =>
-        f.displayName.toLowerCase().includes(q) ||
-        f.username.toLowerCase().includes(q) ||
-        (f.campus && f.campus.toLowerCase().includes(q))
+        (f.displayName || '').toLowerCase().includes(q) ||
+        (f.username || '').toLowerCase().includes(q) ||
+        (f.institution && f.institution.toLowerCase().includes(q))
     )
   }, [friendsList, searchFriendQuery])
 
-  // Leaderboard Dataset (Friends vs Global)
-  const activeLeaderboardData = useMemo(() => {
-    if (leaderboardScope === 'friends') {
-      // Include current user + friends
-      const friendUsernames = new Set(friendsList.map((f) => f.username))
-      return mockLeaderboard
-        .filter((student) => student.isCurrentUser || friendUsernames.has(student.username))
-        .sort((a, b) => b.weeklyScore - a.weeklyScore)
-        .map((item, idx) => ({ ...item, rank: idx + 1 }))
+  const handleAcceptRequest = async (reqItem) => {
+    setActionBusyId(reqItem.friendshipId)
+    setError('')
+    try {
+      await friendsApi.accept(reqItem.friendshipId)
+      await Promise.all([loadFriendsAndXp(), loadLeaderboard(leaderboardScope)])
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Unable to accept friend request.'))
+    } finally {
+      setActionBusyId(null)
     }
-    // Global: full campus roster
-    return mockLeaderboard
-  }, [leaderboardScope, friendsList])
+  }
 
-  // Accept Incoming Request Action
-  const handleAcceptRequest = (req) => {
-    // Remove from incoming requests
-    setIncomingRequests((prev) => prev.filter((r) => r.id !== req.id))
-
-    // Add to friends list
-    const newFriend = {
-      id: `frn_${req.username}_${friendsList.length + 1}`,
-      username: req.username,
-      displayName: req.displayName,
-      avatarUrl: req.avatarUrl,
-      level: 8,
-      totalXp: 2750,
-      weeklyScore: 85,
-      streak: 7,
-      status: 'Classmate',
-      campus: req.campus || 'IIT Delhi',
-      focusHours: 18.0,
-      completedHabitsCount: 14,
-      completedTasksCount: 8
+  const handleDeclineRequest = async (friendshipId) => {
+    setActionBusyId(friendshipId)
+    setError('')
+    try {
+      await friendsApi.reject(friendshipId)
+      await loadFriendsAndXp()
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Unable to decline friend request.'))
+    } finally {
+      setActionBusyId(null)
     }
-    setFriendsList((prev) => [newFriend, ...prev])
   }
 
-  // Decline Incoming Request Action
-  const handleDeclineRequest = (id) => {
-    setIncomingRequests((prev) => prev.filter((r) => r.id !== id))
-  }
-
-  // Cancel Outgoing Request Action
-  const handleCancelOutgoing = (id, username) => {
-    setOutgoingRequests((prev) => prev.filter((r) => r.id !== id))
-    setSentRequestUsernames((prev) => {
-      const next = new Set(prev)
-      next.delete(username)
-      return next
-    })
-  }
-
-  // Send New Friend Request Action
-  const handleSendRequest = (user) => {
-    if (sentRequestUsernames.has(user.username)) return
-
-    const newOutgoing = {
-      id: `req_out_${user.username}_${outgoingRequests.length + 1}`,
-      username: user.username,
-      displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
-      campus: user.campus || 'IIT Delhi',
-      level: user.level || 7,
-      sentAt: 'Just now'
+  const handleCancelOutgoing = async (friendshipId) => {
+    setActionBusyId(friendshipId)
+    setError('')
+    try {
+      await friendsApi.cancel(friendshipId)
+      await loadFriendsAndXp()
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Unable to cancel outgoing request.'))
+    } finally {
+      setActionBusyId(null)
     }
-
-    setOutgoingRequests((prev) => [newOutgoing, ...prev])
-    setSentRequestUsernames((prev) => new Set([...prev, user.username]))
   }
 
-  // Remove Friend Action
-  const handleConfirmRemoveFriend = () => {
+  const handleSendRequest = async (targetUser) => {
+    setActionBusyId(targetUser.id)
+    setModalError('')
+    try {
+      await friendsApi.sendRequest({ addresseeId: targetUser.id })
+      setSearchResults((prev) =>
+        prev.map((u) => (u.id === targetUser.id ? { ...u, relationshipStatus: 'outgoing_pending' } : u))
+      )
+      await loadFriendsAndXp()
+    } catch (err) {
+      setModalError(getApiErrorMessage(err, 'Unable to send friend request.'))
+    } finally {
+      setActionBusyId(null)
+    }
+  }
+
+  const handleConfirmRemoveFriend = async () => {
     if (!friendToRemove) return
-    setFriendsList((prev) => prev.filter((f) => f.id !== friendToRemove.id))
-    setFriendToRemove(null)
+    setActionBusyId(friendToRemove.friendshipId)
+    setError('')
+    try {
+      await friendsApi.remove(friendToRemove.friendshipId)
+      setFriendToRemove(null)
+      await Promise.all([loadFriendsAndXp(), loadLeaderboard(leaderboardScope)])
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Unable to remove friend.'))
+    } finally {
+      setActionBusyId(null)
+    }
   }
 
-  // Discover Users Search Filtering
-  const discoveredUsersFiltered = useMemo(() => {
-    if (!addFriendSearchQuery.trim()) return mockDiscoverUsers
-    const q = addFriendSearchQuery.toLowerCase()
-    return mockDiscoverUsers.filter(
-      (u) =>
-        u.displayName.toLowerCase().includes(q) ||
-        u.username.toLowerCase().includes(q) ||
-        u.campus.toLowerCase().includes(q)
+  const level = xpData?.level || 1
+  const totalXp = xpData?.totalXp || 0
+  const xpToNextLevel = xpData?.xpToNextLevel ?? 200
+  const leaderboardEntries = leaderboardData?.entries || []
+  const weekBounds = leaderboardData?.weekBounds
+
+  if (loading && !xpData) {
+    return (
+      <div className="py-20 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+        <p className="text-sm font-medium">Loading friends & weekly leaderboard...</p>
+      </div>
     )
-  }, [addFriendSearchQuery])
+  }
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3 text-xs text-rose-300">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>{error}</span>
+          </div>
+          <Button variant="ghost" size="xs" onClick={loadFriendsAndXp}>
+            Retry
+          </Button>
+        </div>
+      )}
+
       {/* 1. Page Header with Current User XP and Level */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -160,55 +289,52 @@ export const Friends = () => {
             <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
               Social Accountability
             </span>
-            <span className="text-xs text-slate-500">Peer Motivation</span>
+            <span className="text-xs text-[var(--text-muted)]">Peer Motivation</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             Friends & Leaderboard
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             Stay accountable, celebrate progress, and grow together.
           </p>
         </div>
 
-        {/* Current User Level & XP Banner */}
-        <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800 flex items-center gap-3 self-start sm:self-auto shadow-sm">
-          <img
-            src={mockUser.avatarUrl}
-            alt={mockUser.displayName}
-            className="w-10 h-10 rounded-full object-cover border border-emerald-500/40"
-          />
+        <div className="p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-center gap-3 self-start sm:self-auto shadow-sm">
+          <AvatarChip user={authUser} size="sm" />
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-white">{mockUser.displayName}</span>
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                {authUser?.displayName || authUser?.username || 'Student'}
+              </span>
               <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                Level {mockUser.level}
+                Level {level}
               </span>
             </div>
-            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
-              <span className="text-amber-400 font-bold">{mockUser.totalXp.toLocaleString()} XP</span>
+            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              <span className="text-amber-400 font-bold">{totalXp.toLocaleString()} XP</span>
               <span>•</span>
-              <span className="text-slate-400">{mockUser.xpToNextLevel} XP to Lv.9</span>
+              <span className="text-[var(--text-secondary)]">{xpToNextLevel} XP to Lv.{level + 1}</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. Top Navigation Tabs: Friends, Leaderboard, Friend Requests */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-800 scrollbar-none">
+      {/* 2. Top Navigation Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[var(--border-default)] scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab('friends')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'friends'
               ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-              : 'text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
           }`}
         >
           <Users className="w-4 h-4" />
           <span>Friends</span>
           <span
             className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              activeTab === 'friends' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
+              activeTab === 'friends' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
             }`}
           >
             {friendsList.length}
@@ -221,7 +347,7 @@ export const Friends = () => {
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'leaderboard'
               ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-              : 'text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
           }`}
         >
           <Trophy className="w-4 h-4" />
@@ -234,7 +360,7 @@ export const Friends = () => {
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'requests'
               ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-              : 'text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
           }`}
         >
           <UserPlus className="w-4 h-4" />
@@ -247,27 +373,24 @@ export const Friends = () => {
         </button>
       </div>
 
-      {/* =========================================================================
-          TAB 1: FRIENDS SECTION
-      ========================================================================= */}
+      {/* TAB 1: FRIENDS */}
       {activeTab === 'friends' && (
         <div className="space-y-6">
-          {/* Friends Action Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchFriendQuery}
                 onChange={(e) => setSearchFriendQuery(e.target.value)}
-                placeholder="Search friends by name, username, or campus..."
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                placeholder="Search friends by name, username, or institution..."
+                className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
               />
               {searchFriendQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchFriendQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs"
                 >
                   Clear
                 </button>
@@ -277,80 +400,78 @@ export const Friends = () => {
             <Button
               variant="primary"
               icon={UserPlus}
-              onClick={() => setIsAddFriendModalOpen(true)}
+              onClick={() => {
+                setModalError('')
+                setAddFriendSearchQuery('')
+                setSearchResults([])
+                setIsAddFriendModalOpen(true)
+              }}
               className="shrink-0 shadow-lg shadow-emerald-500/20"
             >
               Add Friend
             </Button>
           </div>
 
-          {/* Friends Cards Grid */}
           {filteredFriends.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredFriends.map((friend) => (
                 <Card
-                  key={friend.id}
-                  className="p-5 bg-slate-900/60 border-slate-800 flex flex-col justify-between hover:border-slate-700 transition-all"
+                  key={friend.friendshipId}
+                  className="p-5 bg-[var(--bg-surface)] border-[var(--border-default)] flex flex-col justify-between hover:border-[var(--border-default)] transition-all"
                 >
                   <div>
-                    {/* Top Row: Avatar + Names + Level + Status */}
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={friend.avatarUrl}
-                          alt={friend.displayName}
-                          className="w-12 h-12 rounded-full object-cover border border-slate-700"
-                        />
+                        <AvatarChip user={friend} />
                         <div>
                           <div className="flex items-center gap-2">
-                            <h3 className="font-bold text-white text-sm tracking-tight">
+                            <h3 className="font-bold text-[var(--text-primary)] text-sm tracking-tight">
                               {friend.displayName}
                             </h3>
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-800 text-slate-300">
+                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--bg-secondary)] text-[var(--text-primary)]">
                               Lv.{friend.level}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-400">@{friend.username}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">{friend.campus}</p>
+                          <p className="text-xs text-[var(--text-secondary)]">@{friend.username}</p>
+                          {friend.institution && (
+                            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{friend.institution}</p>
+                          )}
                         </div>
                       </div>
 
                       <Badge variant="emerald" size="sm">
-                        {friend.status}
+                        {friend.rankTitle}
                       </Badge>
                     </div>
 
-                    {/* Metrics Strip */}
-                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 text-center mb-4">
+                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-center mb-4">
                       <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500">Weekly Score</span>
+                        <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Weekly XP</span>
                         <p className="text-sm font-extrabold text-emerald-400 mt-0.5">
-                          {friend.weeklyScore}%
+                          +{friend.weeklyXp ?? 0}
                         </p>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500">Streak</span>
-                        <p className="text-sm font-extrabold text-amber-400 mt-0.5 flex items-center justify-center gap-1">
-                          <Flame className="w-3.5 h-3.5 fill-amber-400" />
-                          <span>{friend.streak}d</span>
+                        <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Level</span>
+                        <p className="text-sm font-extrabold text-amber-400 mt-0.5">
+                          Lv.{friend.level}
                         </p>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500">Total XP</span>
-                        <p className="text-sm font-extrabold text-white mt-0.5">
-                          {friend.totalXp.toLocaleString()}
+                        <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Total XP</span>
+                        <p className="text-sm font-extrabold text-[var(--text-primary)] mt-0.5">
+                          {(friend.totalXp ?? 0).toLocaleString()}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Actions: View Profile & Remove Friend */}
-                  <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                  <div className="pt-3 border-t border-[var(--border-default)] flex items-center justify-between">
                     <Button
                       variant="outline"
                       size="xs"
                       onClick={() => setViewingProfile(friend)}
-                      className="border-slate-700 text-slate-300 hover:text-white"
+                      className="border-[var(--border-default)] text-[var(--text-primary)] hover:text-[var(--text-primary)]"
                     >
                       View Profile
                     </Button>
@@ -358,10 +479,9 @@ export const Friends = () => {
                     <button
                       type="button"
                       onClick={() => setFriendToRemove(friend)}
-                      className="text-xs text-slate-500 hover:text-rose-400 transition-colors p-1 cursor-pointer"
-                      title="Remove from friends"
+                      className="text-xs text-[var(--text-muted)] hover:text-rose-400 font-medium transition-colors cursor-pointer"
                     >
-                      Remove
+                      Remove Friend
                     </button>
                   </div>
                 </Card>
@@ -370,41 +490,46 @@ export const Friends = () => {
           ) : (
             <EmptyState
               icon={Users}
-              title="No friends found"
+              title={searchFriendQuery ? 'No friends match your search' : 'No friends added yet'}
               description={
                 searchFriendQuery
-                  ? `No friends matched "${searchFriendQuery}". Try clearing your search.`
-                  : "You haven't added any study partners yet. Connect with classmates to motivate each other."
+                  ? `No friends matched "${searchFriendQuery}".`
+                  : 'Connect with classmates using their exact username to stay accountable.'
               }
-              actionLabel={searchFriendQuery ? 'Clear Search' : 'Find Classmates'}
-              onAction={
-                searchFriendQuery
-                  ? () => setSearchFriendQuery('')
-                  : () => setIsAddFriendModalOpen(true)
-              }
+              actionLabel={searchFriendQuery ? 'Clear Search' : 'Find Friends'}
+              onAction={() => {
+                if (searchFriendQuery) setSearchFriendQuery('')
+                else setIsAddFriendModalOpen(true)
+              }}
             />
           )}
         </div>
       )}
 
-      {/* =========================================================================
-          TAB 2: LEADERBOARD SECTION
-      ========================================================================= */}
+      {/* TAB 2: WEEKLY LEADERBOARD */}
       {activeTab === 'leaderboard' && (
-        <div className="space-y-6">
-          {/* Sub-Tab Scope Selector & Explanation Banner */}
+        <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800 self-start sm:self-auto">
+            <div>
+              <h2 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">Weekly XP Leaderboard</h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {weekBounds
+                  ? `Week: ${weekBounds.weekStartDate} to ${weekBounds.weekEndDate} (${weekBounds.timeZone})`
+                  : 'Ranked by weekly earned XP'}
+              </p>
+            </div>
+
+            <div className="flex items-center p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] self-start sm:self-auto">
               <button
                 type="button"
                 onClick={() => setLeaderboardScope('friends')}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   leaderboardScope === 'friends'
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                All Friends ({friendsList.length + 1})
+                Friends Circle
               </button>
               <button
                 type="button"
@@ -412,257 +537,150 @@ export const Friends = () => {
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   leaderboardScope === 'global'
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                Global Campus
+                Global Opt-In
               </button>
             </div>
+          </div>
 
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <Shield className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Rankings reset weekly every Monday at 00:00 UTC</span>
+          <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+            <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              <strong className="text-[var(--text-primary)]">Privacy-First Ranking:</strong> Only weekly & total XP and public display fields are shown. Private habits, tasks, and notes are never exposed.
+            </span>
+          </div>
+
+          {leaderboardScope === 'global' && leaderboardData && !leaderboardData.currentUserParticipates && (
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+              Your account visibility is currently <strong>{leaderboardData.currentUserVisibility}</strong> or opted out of public leaderboards, so you are not listed on the Global Opt-In board.
             </div>
-          </div>
+          )}
 
-          {/* Privacy & Normalized Scoring Notice */}
-          <div className="p-3.5 rounded-xl bg-slate-900/40 border border-slate-800/80 flex items-start gap-2.5 text-xs text-slate-400">
-            <InfoIcon className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              <strong className="text-white">Fair Competition Policy:</strong> Standings reflect normalized weekly productivity (Habits + Tasks + Focus), not lifetime XP. Specific habit names, coursework tasks, and private notes are strictly confidential and never displayed.
-            </p>
-          </div>
-
-          {/* Top 3 Podium Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {activeLeaderboardData.slice(0, 3).map((student) => {
-              const isGold = student.rank === 1
-              const isSilver = student.rank === 2
-
-              return (
-                <Card
-                  key={student.username}
-                  className={`text-center p-6 flex flex-col items-center justify-between relative overflow-hidden ${
-                    isGold
-                      ? 'border-amber-500/40 bg-gradient-to-b from-amber-500/10 via-slate-900/60 to-slate-950'
-                      : isSilver
-                      ? 'border-slate-400/40 bg-gradient-to-b from-slate-400/10 via-slate-900/60 to-slate-950'
-                      : 'border-amber-700/40 bg-gradient-to-b from-amber-700/10 via-slate-900/60 to-slate-950'
-                  }`}
-                >
-                  <div className="flex flex-col items-center w-full">
-                    {/* Rank Badge Header */}
-                    <div className="mb-3 flex items-center justify-center">
-                      <div
-                        className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black shadow-lg ${
-                          isGold
-                            ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950'
-                            : isSilver
-                            ? 'bg-gradient-to-br from-slate-200 to-slate-400 text-slate-950'
-                            : 'bg-gradient-to-br from-amber-600 to-amber-800 text-white'
-                        }`}
-                      >
-                        #{student.rank}
-                      </div>
-                    </div>
-
-                    <div className="relative mb-2">
-                      <img
-                        src={student.avatarUrl}
-                        alt={student.displayName}
-                        className="w-16 h-16 rounded-full object-cover border-2 border-slate-700 shadow-md"
-                      />
-                      {student.isCurrentUser && (
-                        <span className="absolute -bottom-1 -right-1 text-[9px] font-black px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950">
-                          YOU
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="font-extrabold text-white text-base tracking-tight">
-                      {student.displayName}
-                    </h3>
-                    <p className="text-xs text-slate-400">@{student.username}</p>
-                    <span className="text-[10px] text-slate-500 mt-0.5">{student.campus}</span>
-                  </div>
-
-                  {/* Podium Stats */}
-                  <div className="w-full mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-3 text-center text-xs">
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-500">Score</span>
-                      <p className="text-base font-extrabold text-emerald-400">{student.weeklyScore}%</p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-500">Streak</span>
-                      <p className="text-base font-extrabold text-amber-400 flex items-center justify-center gap-0.5">
-                        <Flame className="w-3.5 h-3.5 fill-amber-400" />
-                        <span>{student.streak}d</span>
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-500">Weekly XP</span>
-                      <p className="text-base font-extrabold text-white">{student.weeklyXp || 300}</p>
-                    </div>
-                  </div>
-                </Card>
-              )
-            })}
-          </div>
-
-          {/* Full Leaderboard Standings Table */}
-          <Card className="p-0 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-white text-sm">Full Standings Table</h3>
-                <p className="text-xs text-slate-400">Week 45 Active Study Term</p>
-              </div>
-              <span className="text-xs text-slate-500">
-                Displaying {activeLeaderboardData.length} students
-              </span>
+          {leaderboardLoading ? (
+            <div className="py-12 flex items-center justify-center text-[var(--text-secondary)] gap-2 text-xs">
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+              <span>Refreshing weekly rankings...</span>
             </div>
-
-            <div className="divide-y divide-slate-800/80 overflow-x-auto">
-              {activeLeaderboardData.map((student) => {
-                const rankChange = student.rankChange || '0'
-                const isPositive = rankChange.startsWith('+')
-                const isNegative = rankChange.startsWith('-')
-
-                return (
+          ) : leaderboardEntries.length > 0 ? (
+            <Card className="p-0 overflow-hidden bg-[var(--bg-surface)] border-[var(--border-default)]">
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {leaderboardEntries.map((entry) => (
                   <div
-                    key={student.username}
-                    className={`px-6 py-3.5 flex items-center justify-between text-xs transition-colors min-w-[580px] ${
-                      student.isCurrentUser
-                        ? 'bg-emerald-500/10 hover:bg-emerald-500/15'
-                        : 'hover:bg-slate-800/30'
+                    key={entry.userId}
+                    className={`p-4 flex items-center justify-between gap-4 transition-colors ${
+                      entry.isCurrentUser ? 'bg-emerald-500/10' : 'hover:bg-[var(--bg-secondary)]'
                     }`}
                   >
-                    {/* Rank & Movement & Profile */}
-                    <div className="flex items-center gap-4">
-                      {/* Rank Number + Movement Arrow */}
-                      <div className="w-9 flex flex-col items-center shrink-0">
-                        <span className="font-extrabold text-white text-sm">#{student.rank}</span>
-                        <div className="flex items-center text-[10px]">
-                          {isPositive ? (
-                            <span className="text-emerald-400 flex items-center">
-                              <ArrowUp className="w-2.5 h-2.5" />
-                              {rankChange}
-                            </span>
-                          ) : isNegative ? (
-                            <span className="text-rose-400 flex items-center">
-                              <ArrowDown className="w-2.5 h-2.5" />
-                              {rankChange}
-                            </span>
-                          ) : (
-                            <span className="text-slate-500 flex items-center">
-                              <Minus className="w-2.5 h-2.5" />
-                            </span>
-                          )}
-                        </div>
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
+                          entry.rank === 1
+                            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                            : entry.rank === 2
+                            ? 'bg-slate-300/15 text-[var(--text-primary)] border border-slate-400/30'
+                            : entry.rank === 3
+                            ? 'bg-orange-500/15 text-orange-400 border border-orange-500/30'
+                            : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        #{entry.rank}
                       </div>
 
-                      <img
-                        src={student.avatarUrl}
-                        alt=""
-                        className="w-10 h-10 rounded-full object-cover border border-slate-700 shrink-0"
-                      />
+                      <AvatarChip user={entry} size="sm" />
 
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-white text-sm">
-                            {student.displayName}
+                          <span className="font-bold text-[var(--text-primary)] text-sm truncate">
+                            {entry.displayName}
                           </span>
-                          {student.isCurrentUser && (
+                          {entry.isCurrentUser && (
                             <Badge variant="emerald" size="sm">You</Badge>
                           )}
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 font-bold">
-                            Lv.{student.level}
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--bg-secondary)] text-[var(--text-primary)]">
+                            Lv.{entry.level}
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-500">@{student.username} • {student.campus}</span>
+                        <p className="text-xs text-[var(--text-secondary)] truncate">
+                          @{entry.username}
+                          {entry.institution ? ` • ${entry.institution}` : ''}
+                        </p>
                       </div>
                     </div>
 
-                    {/* Columns: Weekly XP, Streak, Completed Ratios, Score */}
-                    <div className="flex items-center gap-6 sm:gap-10">
-                      <div className="text-right">
-                        <span className="text-white font-bold text-xs">{student.weeklyXp || 300} XP</span>
-                        <p className="text-[10px] text-slate-500">Weekly XP</p>
-                      </div>
-
-                      <div className="text-right">
-                        <div className="flex items-center gap-1 text-amber-400 font-bold justify-end text-xs">
-                          <Flame className="w-3.5 h-3.5 fill-amber-400" />
-                          <span>{student.streak}d</span>
-                        </div>
-                        <p className="text-[10px] text-slate-500">Streak</p>
-                      </div>
-
-                      <div className="text-right">
-                        <span className="text-slate-300 font-semibold text-xs">
-                          {student.completedHabitsCount || 12}H / {student.completedTasksCount || 7}T
-                        </span>
-                        <p className="text-[10px] text-slate-500">Habits/Tasks</p>
-                      </div>
-
-                      <div className="text-right min-w-[3.5rem]">
-                        <span className="text-base font-extrabold text-emerald-400">
-                          {student.weeklyScore}%
-                        </span>
-                        <p className="text-[10px] text-slate-500">Score</p>
-                      </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-extrabold text-emerald-400">
+                        +{entry.weeklyXp.toLocaleString()} XP
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {entry.totalXp.toLocaleString()} total
+                      </p>
                     </div>
                   </div>
-                )
-              })}
-            </div>
-          </Card>
+                ))}
+              </div>
+            </Card>
+          ) : (
+            <EmptyState
+              icon={Trophy}
+              title="No leaderboard entries yet"
+              description="Add friends or opt into the public leaderboard in Settings to compete weekly."
+            />
+          )}
         </div>
       )}
 
-      {/* =========================================================================
-          TAB 3: FRIEND REQUESTS (Incoming & Outgoing Separated)
-      ========================================================================= */}
+      {/* TAB 3: FRIEND REQUESTS */}
       {activeTab === 'requests' && (
-        <div className="max-w-2xl mx-auto space-y-8">
-          {/* Incoming Requests Section */}
-          <div className="space-y-3">
+        <div className="space-y-8">
+          <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-white text-base tracking-tight">Incoming Requests</h3>
-                <p className="text-xs text-slate-400">Classmates requesting to connect</p>
-              </div>
-              <Badge variant={incomingRequests.length > 0 ? 'emerald' : 'default'} size="sm">
-                {incomingRequests.length} Pending
-              </Badge>
+              <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight flex items-center gap-2">
+                <span>Incoming Requests</span>
+                {incomingRequests.length > 0 && (
+                  <Badge variant="rose" size="sm">{incomingRequests.length} Pending</Badge>
+                )}
+              </h2>
             </div>
 
             {incomingRequests.length > 0 ? (
-              <div className="space-y-2.5">
-                {incomingRequests.map((req) => (
-                  <Card key={req.id} className="p-4 flex items-center justify-between bg-slate-900/60 border-slate-800">
-                    <div className="flex items-center gap-3.5">
-                      <img src={req.avatarUrl} alt="" className="w-11 h-11 rounded-full object-cover border border-slate-700" />
-                      <div>
-                        <h4 className="font-bold text-white text-sm">{req.displayName}</h4>
-                        <p className="text-xs text-slate-400">@{req.username} • {req.campus}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{req.mutualFriends} mutual classmates</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {incomingRequests.map((reqItem) => (
+                  <Card key={reqItem.friendshipId} className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)] flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <AvatarChip user={reqItem} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-bold text-[var(--text-primary)] text-sm truncate">{reqItem.displayName}</h4>
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--bg-secondary)] text-[var(--text-primary)]">
+                            Lv.{reqItem.level}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] truncate">@{reqItem.username}</p>
+                        {reqItem.institution && (
+                          <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">{reqItem.institution}</p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <Button
                         variant="primary"
                         size="xs"
                         icon={Check}
-                        onClick={() => handleAcceptRequest(req)}
+                        disabled={actionBusyId === reqItem.friendshipId}
+                        onClick={() => handleAcceptRequest(reqItem)}
                       >
                         Accept
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="xs"
                         icon={X}
-                        onClick={() => handleDeclineRequest(req.id)}
+                        disabled={actionBusyId === reqItem.friendshipId}
+                        onClick={() => handleDeclineRequest(reqItem.friendshipId)}
+                        className="border-[var(--border-default)] text-[var(--text-secondary)] hover:text-rose-400"
                       >
                         Decline
                       </Button>
@@ -671,246 +689,219 @@ export const Friends = () => {
                 ))}
               </div>
             ) : (
-              <Card className="p-8 text-center border-dashed bg-slate-900/30">
-                <UserCheck className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-                <p className="text-xs font-semibold text-white">No incoming requests</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">You're all caught up on classmate invites.</p>
-              </Card>
+              <EmptyState
+                icon={UserCheck}
+                title="No incoming requests"
+                description="You have responded to all incoming friend requests."
+              />
             )}
           </div>
 
-          {/* Outgoing Requests Section */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-white text-base tracking-tight">Outgoing Requests</h3>
-                <p className="text-xs text-slate-400">Requests you have sent to peers</p>
-              </div>
-              <span className="text-xs text-slate-500">{outgoingRequests.length} Sent</span>
-            </div>
+          <div className="space-y-4 pt-4 border-t border-[var(--border-default)]">
+            <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight">Sent / Outgoing Requests</h2>
 
             {outgoingRequests.length > 0 ? (
-              <div className="space-y-2.5">
-                {outgoingRequests.map((outReq) => (
-                  <Card key={outReq.id} className="p-4 flex items-center justify-between bg-slate-900/40 border-slate-800">
-                    <div className="flex items-center gap-3.5">
-                      <img src={outReq.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover border border-slate-700" />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-white text-sm">{outReq.displayName}</h4>
-                          <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-500/20">
-                            Pending
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400">@{outReq.username} • {outReq.campus}</p>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Sent {outReq.sentAt}</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {outgoingRequests.map((reqItem) => (
+                  <Card key={reqItem.friendshipId} className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)] flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <AvatarChip user={reqItem} />
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-[var(--text-primary)] text-sm truncate">{reqItem.displayName}</h4>
+                        <p className="text-xs text-[var(--text-secondary)] truncate">@{reqItem.username}</p>
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          Sent {new Date(reqItem.createdAt).toLocaleDateString()}
+                        </p>
                       </div>
                     </div>
 
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => handleCancelOutgoing(outReq.id, outReq.username)}
-                      className="text-slate-400 hover:text-rose-400"
-                    >
-                      Cancel
-                    </Button>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <Badge variant="default" size="sm">Pending</Badge>
+                      <button
+                        type="button"
+                        disabled={actionBusyId === reqItem.friendshipId}
+                        onClick={() => handleCancelOutgoing(reqItem.friendshipId)}
+                        className="text-xs text-[var(--text-muted)] hover:text-rose-400 font-medium cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </Card>
                 ))}
               </div>
             ) : (
-              <Card className="p-6 text-center border-dashed bg-slate-900/30">
-                <p className="text-xs text-slate-500">No active outgoing requests.</p>
-              </Card>
+              <p className="text-xs text-[var(--text-muted)]">No pending outgoing friend requests.</p>
             )}
           </div>
         </div>
       )}
 
-      {/* =========================================================================
-          MODAL: ADD FRIEND SEARCH & DISCOVER
-      ========================================================================= */}
+      {/* ADD FRIEND MODAL */}
       <Modal
         isOpen={isAddFriendModalOpen}
         onClose={() => setIsAddFriendModalOpen(false)}
-        title="Find & Add Classmates"
-        subtitle="Search classmates by @username or browse recommended study partners."
+        title="Add Friend by Username"
       >
-        <div className="space-y-5">
-          {/* Search Input */}
+        <div className="space-y-4">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by username (e.g. tanya_verma)..."
               value={addFriendSearchQuery}
-              onChange={(e) => setAddFriendSearchQuery(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+              onChange={(e) => {
+                const nextVal = e.target.value
+                setAddFriendSearchQuery(nextVal)
+                if (nextVal.trim().replace(/^@+/, '').length < 2) {
+                  setSearchResults([])
+                }
+              }}
+              placeholder="Enter username (at least 2 characters)..."
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl pl-9 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500"
             />
           </div>
 
-          {/* Recommended Classmates List */}
-          <div className="space-y-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-              Suggested Classmates
-            </span>
+          {modalError && (
+            <p className="text-xs text-rose-400">{modalError}</p>
+          )}
 
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-              {discoveredUsersFiltered.map((user) => {
-                const isAlreadyFriend = friendsList.some((f) => f.username === user.username)
-                const isRequestSent = sentRequestUsernames.has(user.username)
-
-                return (
-                  <div
-                    key={user.id}
-                    className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <img src={user.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover border border-slate-700" />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-white text-xs">{user.displayName}</h4>
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-800 text-slate-400">
-                            Lv.{user.level}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-400">@{user.username} • {user.campus}</p>
-                        <p className="text-[10px] text-emerald-400 font-semibold mt-0.5">
-                          {user.weeklyScore ? `${user.weeklyScore}% weekly score` : `${user.mutualFriends} mutual friends`}
-                        </p>
-                      </div>
+          <div className="max-h-72 overflow-y-auto space-y-2">
+            {searchingUsers ? (
+              <div className="py-8 flex items-center justify-center text-xs text-[var(--text-secondary)] gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                <span>Searching students...</span>
+              </div>
+            ) : addFriendSearchQuery.trim().replace(/^@+/, '').length < 2 ? (
+              <p className="text-xs text-[var(--text-muted)] text-center py-6">
+                Type at least 2 characters of a student's username to search.
+              </p>
+            ) : searchResults.length > 0 ? (
+              searchResults.map((student) => (
+                <div
+                  key={student.id}
+                  className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AvatarChip user={student} size="sm" />
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-[var(--text-primary)] text-xs truncate">{student.displayName}</h4>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        @{student.username} {student.institution ? `• ${student.institution}` : ''}
+                      </p>
                     </div>
-
-                    {isAlreadyFriend ? (
-                      <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg">
-                        Friends
-                      </span>
-                    ) : isRequestSent ? (
-                      <span className="text-xs font-semibold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
-                        Request Sent
-                      </span>
-                    ) : (
-                      <Button
-                        variant="primary"
-                        size="xs"
-                        icon={UserPlus}
-                        onClick={() => handleSendRequest(user)}
-                      >
-                        Add
-                      </Button>
-                    )}
                   </div>
-                )
-              })}
-            </div>
-          </div>
 
-          <div className="pt-3 border-t border-slate-800 flex justify-end">
-            <Button variant="ghost" size="sm" onClick={() => setIsAddFriendModalOpen(false)}>
-              Close
-            </Button>
+                  {student.relationshipStatus === 'accepted' ? (
+                    <Badge variant="emerald" size="sm">Friends</Badge>
+                  ) : student.relationshipStatus === 'outgoing_pending' ? (
+                    <Badge variant="default" size="sm">Sent</Badge>
+                  ) : student.relationshipStatus === 'incoming_pending' ? (
+                    <Badge variant="amber" size="sm">Incoming</Badge>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="xs"
+                      disabled={actionBusyId === student.id}
+                      onClick={() => handleSendRequest(student)}
+                    >
+                      Send Request
+                    </Button>
+                  )}
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] text-center py-6">
+                No matching student accounts found.
+              </p>
+            )}
           </div>
         </div>
       </Modal>
 
-      {/* =========================================================================
-          MODAL: VIEW PUBLIC PROFILE (Strict Privacy Safeguards)
-      ========================================================================= */}
+      {/* VIEW FRIEND PROFILE MODAL */}
       <Modal
         isOpen={!!viewingProfile}
         onClose={() => setViewingProfile(null)}
-        title="Student Public Profile"
+        title={viewingProfile ? viewingProfile.displayName : 'Student Profile'}
       >
         {viewingProfile && (
           <div className="space-y-5">
-            {/* Profile Hero */}
-            <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-950 border border-slate-800">
-              <img
-                src={viewingProfile.avatarUrl}
-                alt={viewingProfile.displayName}
-                className="w-14 h-14 rounded-full object-cover border-2 border-emerald-500/40"
-              />
+            <div className="flex items-center gap-4">
+              <AvatarChip user={viewingProfile} size="lg" />
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-extrabold text-white text-base tracking-tight">
-                    {viewingProfile.displayName}
-                  </h3>
-                  <Badge variant="emerald" size="sm">Level {viewingProfile.level}</Badge>
-                </div>
-                <p className="text-xs text-slate-400">@{viewingProfile.username}</p>
-                <p className="text-[11px] text-slate-500 mt-1">{viewingProfile.campus}</p>
+                <h3 className="text-lg font-extrabold text-[var(--text-primary)]">{viewingProfile.displayName}</h3>
+                <p className="text-xs text-[var(--text-secondary)]">@{viewingProfile.username}</p>
+                {viewingProfile.institution && (
+                  <p className="text-xs text-emerald-400 mt-1">{viewingProfile.institution}</p>
+                )}
               </div>
             </div>
 
-            {/* Public Aggregate Metrics */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500">Weekly Score</span>
-                <p className="text-lg font-black text-emerald-400 mt-0.5">{viewingProfile.weeklyScore}%</p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500">Streak</span>
-                <p className="text-lg font-black text-amber-400 mt-0.5">{viewingProfile.streak}d</p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500">Total XP</span>
-                <p className="text-lg font-black text-white mt-0.5">{viewingProfile.totalXp.toLocaleString()}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-500">Focus Hours</span>
-                <p className="text-lg font-black text-blue-400 mt-0.5">{viewingProfile.focusHours}h</p>
-              </div>
-            </div>
-
-            {/* Privacy Safeguard Note */}
-            <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex items-start gap-2.5 text-xs text-slate-400">
-              <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <p>
-                <strong className="text-white">Strict Student Privacy:</strong> Specific habit titles, coursework assignments, and study notes are never shared with classmates. Only high-level consistency rates and total focus minutes are visible.
+            {viewingProfile.bio && (
+              <p className="text-xs text-[var(--text-primary)] bg-[var(--bg-secondary)] p-3 rounded-xl border border-[var(--border-default)]">
+                {viewingProfile.bio}
               </p>
+            )}
+
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                <span className="text-[10px] uppercase text-[var(--text-muted)] font-bold">Level</span>
+                <p className="text-lg font-black text-[var(--text-primary)] mt-0.5">{viewingProfile.level}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                <span className="text-[10px] uppercase text-[var(--text-muted)] font-bold">Weekly XP</span>
+                <p className="text-lg font-black text-emerald-400 mt-0.5">
+                  +{viewingProfile.weeklyXp ?? 0}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                <span className="text-[10px] uppercase text-[var(--text-muted)] font-bold">Total XP</span>
+                <p className="text-lg font-black text-[var(--text-primary)] mt-0.5">
+                  {(viewingProfile.totalXp ?? 0).toLocaleString()}
+                </p>
+              </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-800 flex justify-end">
+            <div className="pt-2 border-t border-[var(--border-default)] flex justify-end">
               <Button variant="ghost" size="sm" onClick={() => setViewingProfile(null)}>
-                Close Profile
+                Close
               </Button>
             </div>
           </div>
         )}
       </Modal>
 
-      {/* =========================================================================
-          MODAL: REMOVE FRIEND CONFIRMATION
-      ========================================================================= */}
+      {/* REMOVE FRIEND CONFIRMATION MODAL */}
       <Modal
         isOpen={!!friendToRemove}
         onClose={() => setFriendToRemove(null)}
         title="Remove Friend"
       >
-        <div className="space-y-4">
-          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-950/30 border border-rose-900/50 text-rose-300 text-xs leading-relaxed">
-            <AlertCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
-            <p>
-              Are you sure you want to remove <strong className="text-white font-bold">{friendToRemove?.displayName}</strong> (@{friendToRemove?.username}) from your friends circle?
-              You will no longer see each other on your Friends-only leaderboard.
-            </p>
+        {friendToRemove && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+              <p>
+                Remove <strong>{friendToRemove.displayName}</strong> (@{friendToRemove.username}) from your friends list? You can send a new friend request later.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setFriendToRemove(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={actionBusyId === friendToRemove.friendshipId}
+                onClick={handleConfirmRemoveFriend}
+              >
+                Remove Friend
+              </Button>
+            </div>
           </div>
-
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-            <Button variant="ghost" size="sm" onClick={() => setFriendToRemove(null)}>
-              Cancel
-            </Button>
-            <Button variant="danger" size="sm" onClick={handleConfirmRemoveFriend}>
-              Remove Friend
-            </Button>
-          </div>
-        </div>
+        )}
       </Modal>
     </div>
   )
 }
-
-// Inline helper info icon
-const InfoIcon = ({ className }) => <Shield className={className} />
 
 export default Friends

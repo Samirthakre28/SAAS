@@ -69,10 +69,10 @@ export const Login = () => {
     <div>
       {/* Page Title & Subtitle */}
       <div className="mb-6">
-        <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-black text-[var(--text-primary)] tracking-tight">
           Welcome back
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400 mt-1">
+        <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
           Sign in to your Student OS account to resume your consistency rhythm.
         </p>
       </div>
@@ -93,7 +93,7 @@ export const Login = () => {
 
       {/* Forgot Password Notice */}
       {showForgotNotice && (
-        <div className="mb-5 p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 text-xs flex items-start justify-between gap-2">
+        <div className="mb-5 p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-start justify-between gap-2">
           <div className="flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <p className="text-[11px] leading-relaxed">
@@ -103,7 +103,7 @@ export const Login = () => {
           <button
             type="button"
             onClick={() => setShowForgotNotice(false)}
-            className="text-slate-500 hover:text-white text-xs"
+            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs"
           >
             ✕
           </button>
@@ -116,12 +116,12 @@ export const Login = () => {
         <div>
           <label
             htmlFor="login-email"
-            className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5"
+            className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5"
           >
             Email Address
           </label>
           <div className="relative">
-            <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Mail className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="login-email"
               name="email"
@@ -136,10 +136,10 @@ export const Login = () => {
                 }
               }}
               placeholder="alex@university.edu"
-              className={`w-full bg-slate-950 border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.email
                   ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                  : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
               }`}
             />
           </div>
@@ -156,7 +156,7 @@ export const Login = () => {
           <div className="flex justify-between items-center mb-1.5">
             <label
               htmlFor="login-password"
-              className="block text-xs font-semibold text-slate-300 uppercase tracking-wider"
+              className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider"
             >
               Password
             </label>
@@ -169,7 +169,7 @@ export const Login = () => {
             </button>
           </div>
           <div className="relative">
-            <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="login-password"
               name="password"
@@ -184,16 +184,16 @@ export const Login = () => {
                 }
               }}
               placeholder="••••••••"
-              className={`w-full bg-slate-950 border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
+              className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.password
                   ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                  : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
               }`}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -229,7 +229,7 @@ export const Login = () => {
       </form>
 
       {/* Switch to Register */}
-      <div className="mt-6 pt-5 border-t border-slate-800/80 text-center text-xs text-slate-400">
+      <div className="mt-6 pt-5 border-t border-[var(--border-default)] text-center text-xs text-[var(--text-secondary)]">
         Don&apos;t have an account?{' '}
         <Link to="/register" className="text-emerald-400 font-semibold hover:underline">
           Create an account

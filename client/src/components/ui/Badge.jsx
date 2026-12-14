@@ -1,12 +1,7 @@
 import React from 'react'
 
 /**
- * Badge Component — Status & Metadata Tag
- * 
- * Features:
- * - 6px radius (rounded-md)
- * - Restrained typography without loud uppercase shouting
- * - Neutral defaults for metadata with purposeful semantic accents
+ * Badge Component — Restrained Status & Metadata Tag
  */
 export const Badge = ({
   children,
@@ -15,14 +10,14 @@ export const Badge = ({
   className = ''
 }) => {
   const variants = {
-    default: 'bg-white/[0.05] text-[#94A3B8] border-white/[0.08]',
-    emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25',
-    blue: 'bg-blue-500/10 text-blue-400 border-blue-500/25',
-    amber: 'bg-amber-500/10 text-amber-400 border-amber-500/25',
-    rose: 'bg-rose-500/10 text-rose-400 border-rose-500/25',
-    purple: 'bg-purple-500/10 text-purple-400 border-purple-500/25',
-    cyan: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/25',
-    indigo: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/25'
+    default: 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-default)]',
+    emerald: 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] border-emerald-500/25',
+    blue: 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] border-blue-500/25',
+    amber: 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)] border-amber-500/25',
+    rose: 'bg-[var(--accent-rose-soft)] text-[var(--accent-rose)] border-rose-500/25',
+    purple: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25',
+    cyan: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/25',
+    indigo: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25'
   }
 
   const sizes = {

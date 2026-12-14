@@ -33,12 +33,12 @@ import { analyticsApi, getApiErrorMessage } from '../services/api.js'
 const CustomChartTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
     return (
-      <div className="p-3 rounded-xl bg-slate-950/95 border border-slate-800 shadow-xl text-xs space-y-1">
-        <p className="font-bold text-white mb-1.5 font-mono tabular-nums">{label}</p>
+      <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] shadow-xl text-xs space-y-1">
+        <p className="font-bold text-[var(--text-primary)] mb-1.5 font-mono tabular-nums">{label}</p>
         {payload.map((item) => (
           <div key={item.dataKey} className="flex items-center justify-between gap-4">
-            <span className="text-slate-400 capitalize">{item.name}:</span>
-            <span className="font-bold text-white font-mono tabular-nums" style={{ color: item.color }}>
+            <span className="text-[var(--text-secondary)] capitalize">{item.name}:</span>
+            <span className="font-bold text-[var(--text-primary)] font-mono tabular-nums" style={{ color: item.color }}>
               {item.value} {item.dataKey === 'focusMinutes' ? 'mins' : '%'}
             </span>
           </div>
@@ -107,18 +107,18 @@ export const Analysis = () => {
           <div className="flex items-center gap-2 mb-1">
             <Badge variant="emerald" size="sm">Live Telemetry</Badge>
             {summary?.fromDate && (
-              <span className="text-xs text-slate-500 font-mono tabular-nums">
+              <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
                 {summary.fromDate} → {summary.toDate}
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Analysis</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">Analysis</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             Real-time Productivity Score and multi-day execution metrics.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800 self-start sm:self-auto">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] self-start sm:self-auto">
           {[
             { id: '7d', label: '7 Days' },
             { id: '30d', label: '30 Days' },
@@ -133,7 +133,7 @@ export const Analysis = () => {
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   isActive
                     ? 'bg-emerald-500 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {period.label}
@@ -159,7 +159,7 @@ export const Analysis = () => {
       )}
 
       {isLoading ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
+        <div className="py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
           <Loader2 className="w-7 h-7 animate-spin text-emerald-500" />
           <p className="text-xs font-medium">Calculating your productivity analytics...</p>
         </div>
@@ -205,7 +205,7 @@ export const Analysis = () => {
 
           {/* 3. Productivity Score Visualization */}
           <Card className="p-6 sm:p-8">
-            <div className="flex flex-col lg:flex-row items-center justify-between gap-8 pb-6 border-b border-slate-800/80">
+            <div className="flex flex-col lg:flex-row items-center justify-between gap-8 pb-6 border-b border-[var(--border-default)]">
               <div className="flex items-center gap-6">
                 <div className="relative w-36 h-36 flex items-center justify-center shrink-0">
                   <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 150 150">
@@ -233,10 +233,10 @@ export const Analysis = () => {
                   </svg>
 
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-3xl font-black text-white tracking-tight font-mono tabular-nums">
+                    <span className="text-3xl font-black text-[var(--text-primary)] tracking-tight font-mono tabular-nums">
                       {overallScore}
                     </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       / 100 Score
                     </span>
                   </div>
@@ -249,10 +249,10 @@ export const Analysis = () => {
                       <Badge variant="amber" size="sm">Weights Redistributed</Badge>
                     )}
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                  <h2 className="text-xl sm:text-2xl font-black text-[var(--text-primary)] tracking-tight">
                     Productivity Score: {overallScore}%
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1 max-w-md leading-relaxed">
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-md leading-relaxed">
                     {summary?.isEmpty
                       ? 'No scheduled habits, tasks, or focus sessions recorded in this period yet.'
                       : summary?.redistributed
@@ -263,38 +263,38 @@ export const Analysis = () => {
               </div>
 
               <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full lg:w-auto text-center">
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/80">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                     Habits ({Math.round((hComp?.effectiveWeight ?? 0.5) * 100)}%)
                   </span>
                   <p className="text-2xl font-black text-emerald-400 mt-0.5 font-mono tabular-nums">
                     {hComp?.active ? `${hComp.score}%` : '—'}
                   </p>
-                  <span className="text-[10px] text-slate-500 font-medium font-mono tabular-nums">
+                  <span className="text-[10px] text-[var(--text-muted)] font-medium font-mono tabular-nums">
                     {hComp?.active ? `${hComp.completed}/${hComp.eligible}` : 'No data'}
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/80">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                     Tasks ({Math.round((tComp?.effectiveWeight ?? 0.3) * 100)}%)
                   </span>
                   <p className="text-2xl font-black text-blue-400 mt-0.5 font-mono tabular-nums">
                     {tComp?.active ? `${tComp.score}%` : '—'}
                   </p>
-                  <span className="text-[10px] text-slate-500 font-medium font-mono tabular-nums">
+                  <span className="text-[10px] text-[var(--text-muted)] font-medium font-mono tabular-nums">
                     {tComp?.active ? `${tComp.completed}/${tComp.eligible}` : 'No data'}
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/80">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                     Focus ({Math.round((fComp?.effectiveWeight ?? 0.2) * 100)}%)
                   </span>
                   <p className="text-2xl font-black text-amber-400 mt-0.5 font-mono tabular-nums">
                     {fComp?.active ? `${fComp.score}%` : '—'}
                   </p>
-                  <span className="text-[10px] text-slate-500 font-medium font-mono tabular-nums">
+                  <span className="text-[10px] text-[var(--text-muted)] font-medium font-mono tabular-nums">
                     {fComp?.active ? `${fComp.actualMinutes}m` : 'No data'}
                   </span>
                 </div>
@@ -307,8 +307,8 @@ export const Analysis = () => {
             <Card className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">Productivity Score Trend</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Daily trajectory over the last {timeRange}</p>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">Productivity Score Trend</h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">Daily trajectory over the last {timeRange}</p>
                 </div>
                 <Badge variant="emerald">Score</Badge>
               </div>
@@ -322,9 +322,9 @@ export const Analysis = () => {
                         <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
-                    <XAxis dataKey="day" stroke="#64748B" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#64748B" fontSize={11} tickLine={false} domain={[0, 100]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                    <XAxis dataKey="day" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
+                    <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} domain={[0, 100]} />
                     <Tooltip content={<CustomChartTooltip />} />
                     <Area
                       type="monotone"
@@ -343,17 +343,17 @@ export const Analysis = () => {
             <Card className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">Habit & Task Execution Rates</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Daily adherence percentage across habits and tasks</p>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">Habit & Task Execution Rates</h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">Daily adherence percentage across habits and tasks</p>
                 </div>
               </div>
 
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
-                    <XAxis dataKey="day" stroke="#64748B" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#64748B" fontSize={11} tickLine={false} domain={[0, 100]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                    <XAxis dataKey="day" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
+                    <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} domain={[0, 100]} />
                     <Tooltip content={<CustomChartTooltip />} />
                     <Bar dataKey="habits" fill="#10B981" radius={[4, 4, 0, 0]} name="Habits" />
                     <Bar dataKey="tasks" fill="#3B82F6" radius={[4, 4, 0, 0]} name="Tasks" />
@@ -365,8 +365,8 @@ export const Analysis = () => {
             <Card className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">Deep Work Focus Minutes</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Daily verified focus minutes</p>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">Deep Work Focus Minutes</h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">Daily verified focus minutes</p>
                 </div>
                 <Badge variant="amber">Minutes</Badge>
               </div>
@@ -374,9 +374,9 @@ export const Analysis = () => {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
-                    <XAxis dataKey="day" stroke="#64748B" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#64748B" fontSize={11} tickLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                    <XAxis dataKey="day" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
+                    <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
                     <Tooltip content={<CustomChartTooltip />} />
                     <Bar dataKey="focusMinutes" fill="#F59E0B" radius={[4, 4, 0, 0]} name="Focus Minutes" />
                   </BarChart>
@@ -387,8 +387,8 @@ export const Analysis = () => {
             <Card className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">Completed Tasks by Category</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Real distribution across your completed tasks</p>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">Completed Tasks by Category</h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">Real distribution across your completed tasks</p>
                 </div>
                 <Badge variant="purple">Distribution</Badge>
               </div>
@@ -421,7 +421,7 @@ export const Analysis = () => {
                         formatter={(value) => [`${value}%`, 'Share']}
                       />
                       <Legend
-                        formatter={(value) => <span className="text-xs text-slate-300">{value}</span>}
+                        formatter={(value) => <span className="text-xs text-[var(--text-primary)]">{value}</span>}
                         layout="horizontal"
                         verticalAlign="bottom"
                         align="center"

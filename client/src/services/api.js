@@ -109,4 +109,49 @@ export const activityApi = {
   getHeatmap: (params = {}) => api.get('/activity/heatmap', { params })
 }
 
+export const xpApi = {
+  getSummary: (params = {}) => api.get('/xp/summary', { params })
+}
+
+export const achievementsApi = {
+  list: () => api.get('/achievements')
+}
+
+export const friendsApi = {
+  list: () => api.get('/friends'),
+  search: (q) => api.get('/friends/search', { params: { q } }),
+  sendRequest: (payload) => api.post('/friends/request', payload),
+  accept: (friendshipId) => api.post(`/friends/${friendshipId}/accept`),
+  reject: (friendshipId) => api.post(`/friends/${friendshipId}/reject`),
+  cancel: (friendshipId) => api.delete(`/friends/${friendshipId}/cancel`),
+  remove: (friendshipId) => api.delete(`/friends/${friendshipId}`)
+}
+
+export const leaderboardApi = {
+  getWeekly: (params = {}) => api.get('/leaderboard', { params })
+}
+
+export const subscriptionsApi = {
+  getPlans: () => api.get('/subscriptions/plans'),
+  getCurrent: () => api.get('/subscriptions/current'),
+  getHistory: () => api.get('/subscriptions/history')
+}
+
+export const paymentsApi = {
+  createOrder: (planCode) => api.post('/payments/order', { planCode }),
+  verifyPayment: (payload) => api.post('/payments/verify', payload)
+}
+
+export const aiApi = {
+  getCoachContext: () => api.get('/ai/coach/context'),
+  chatWithCoach: (message) => api.post('/ai/coach/chat', { message })
+}
+
+export const usersApi = {
+  getProfile: () => api.get('/users/profile'),
+  updateProfile: (payload) => api.patch('/users/profile', payload),
+  changePassword: (payload) => api.post('/users/change-password', payload),
+  deactivateAccount: (password) => api.post('/users/deactivate', { password })
+}
+
 export default api

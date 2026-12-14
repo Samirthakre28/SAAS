@@ -38,7 +38,23 @@ export const config = {
   port: parseInt(process.env.PORT, 10) || 5000,
   mongoUri: rawMongoUri || '',
   jwtSecret: rawJwtSecret, // null if missing, never empty string
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173'
+  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  razorpay: {
+    keyId: process.env.RAZORPAY_KEY_ID ? process.env.RAZORPAY_KEY_ID.trim() : '',
+    keySecret: process.env.RAZORPAY_KEY_SECRET ? process.env.RAZORPAY_KEY_SECRET.trim() : '',
+    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ? process.env.RAZORPAY_WEBHOOK_SECRET.trim() : ''
+  },
+  ai: {
+    provider: process.env.AI_PROVIDER ? process.env.AI_PROVIDER.trim().toLowerCase() : 'gemini',
+    apiKey: process.env.AI_API_KEY
+      ? process.env.AI_API_KEY.trim()
+      : process.env.GEMINI_API_KEY
+      ? process.env.GEMINI_API_KEY.trim()
+      : process.env.OPENAI_API_KEY
+      ? process.env.OPENAI_API_KEY.trim()
+      : '',
+    model: process.env.AI_MODEL ? process.env.AI_MODEL.trim() : 'gemini-2.0-flash'
+  }
 }
 
 /**

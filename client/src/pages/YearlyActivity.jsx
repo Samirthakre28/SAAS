@@ -25,21 +25,21 @@ const FALLBACK_CURRENT_YEAR = new Date().getUTCFullYear()
 
 const getIntensityClasses = (level, isFuture = false) => {
   if (isFuture) {
-    return 'bg-slate-900/40 border border-dashed border-slate-800/60 opacity-40 cursor-not-allowed'
+    return 'bg-[var(--bg-secondary)] border border-dashed border-[var(--border-default)] opacity-40 cursor-not-allowed'
   }
   switch (level) {
     case 0:
-      return 'bg-slate-900 border border-slate-800/80 hover:border-slate-600'
+      return 'bg-[var(--bg-secondary)] border border-[var(--border-subtle)] hover:border-[var(--border-active)]'
     case 1:
-      return 'bg-emerald-950/70 border border-emerald-900/60 hover:border-emerald-600'
+      return 'bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-500/60'
     case 2:
-      return 'bg-emerald-800/80 border border-emerald-700/70 hover:border-emerald-400'
+      return 'bg-emerald-500/45 border border-emerald-500/55 hover:border-emerald-400'
     case 3:
-      return 'bg-emerald-600 border border-emerald-500 hover:border-emerald-300'
+      return 'bg-emerald-500/75 border border-emerald-500 hover:border-emerald-300'
     case 4:
-      return 'bg-emerald-400 border border-emerald-300 hover:border-white'
+      return 'bg-[#10B981] border border-emerald-400 hover:border-emerald-200'
     default:
-      return 'bg-slate-900 border border-slate-800'
+      return 'bg-[var(--bg-secondary)] border border-[var(--border-subtle)]'
   }
 }
 
@@ -148,27 +148,27 @@ export const YearlyActivity = () => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Badge variant="emerald" size="sm">Annual Consistency</Badge>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-[var(--text-muted)]">
               {heatmapPayload?.isLeapYear ? '366 Days (Leap Year)' : '365 Days'}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Yearly Activity</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">Yearly Activity</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             Verified ActivityEvent consistency across the calendar year.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 p-1.5 rounded-xl bg-slate-900 border border-slate-800 self-start sm:self-auto">
+        <div className="flex items-center gap-2 p-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setSelectedYear(displayYear - 1)}
             title="Previous calendar year"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <span className="text-sm font-extrabold text-white px-3 font-mono tabular-nums">
+          <span className="text-sm font-extrabold text-[var(--text-primary)] px-3 font-mono tabular-nums">
             {displayYear}
           </span>
 
@@ -177,7 +177,7 @@ export const YearlyActivity = () => {
             onClick={() => setSelectedYear(displayYear + 1)}
             disabled={displayYear >= currentYear}
             title={displayYear >= currentYear ? 'Cannot view future calendar years' : 'Next calendar year'}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed"
+            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -200,7 +200,7 @@ export const YearlyActivity = () => {
       )}
 
       {isLoading ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
+        <div className="py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
           <Loader2 className="w-7 h-7 animate-spin text-emerald-500" />
           <p className="text-xs font-medium">Loading yearly activity heatmap...</p>
         </div>
@@ -264,16 +264,16 @@ export const YearlyActivity = () => {
           <Card className="p-6 relative">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
-                <h3 className="text-base font-bold text-white tracking-tight">
+                <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
                   Consistency Heatmap ({displayYear})
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Click any cell to inspect verified ActivityEvents
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-slate-400 bg-slate-950/80 border border-slate-800/80 px-3 py-1.5 rounded-xl">
-                <span className="text-[11px] font-semibold text-slate-500">Less</span>
+              <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] bg-[var(--bg-secondary)] border border-[var(--border-default)] px-3 py-1.5 rounded-xl">
+                <span className="text-[11px] font-semibold text-[var(--text-muted)]">Less</span>
                 {[
                   { level: 0, label: 'No activity (0 actions)' },
                   { level: 1, label: 'Low (1–2 actions)' },
@@ -287,13 +287,13 @@ export const YearlyActivity = () => {
                     title={item.label}
                   />
                 ))}
-                <span className="text-[11px] font-semibold text-slate-500">More</span>
+                <span className="text-[11px] font-semibold text-[var(--text-muted)]">More</span>
               </div>
             </div>
 
             <div className="overflow-x-auto pb-4 scrollbar-none">
               <div className="min-w-[740px]">
-                <div className="flex text-[11px] font-semibold text-slate-400 mb-2 pl-7 relative h-4">
+                <div className="flex text-[11px] font-semibold text-[var(--text-secondary)] mb-2 pl-7 relative h-4">
                   {monthOffsets.map((mo) => (
                     <span
                       key={mo.month}
@@ -306,7 +306,7 @@ export const YearlyActivity = () => {
                 </div>
 
                 <div className="flex gap-2">
-                  <div className="flex flex-col justify-between py-0.5 text-[9px] font-semibold text-slate-500 w-5 select-none shrink-0">
+                  <div className="flex flex-col justify-between py-0.5 text-[9px] font-semibold text-[var(--text-muted)] w-5 select-none shrink-0">
                     {WEEKDAY_LABELS.map((label, idx) => (
                       <span key={idx} className="h-3.5 leading-none flex items-center">
                         {label}
@@ -353,7 +353,7 @@ export const YearlyActivity = () => {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500 pt-4 border-t border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] pt-4 border-t border-[var(--border-default)]">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-sm border border-emerald-400 ring-1 ring-emerald-400 inline-block" />
                 <span>Outlined box marks today&apos;s date ({todayLocalDate})</span>
@@ -365,7 +365,7 @@ export const YearlyActivity = () => {
           {/* 4. Activity Details Drill-Down Card */}
           {selectedDate && (
             <Card className="p-6 animate-in fade-in duration-100">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-800/80">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-[var(--border-default)]">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <Badge variant={selectedDate.totalCount > 0 ? 'emerald' : 'default'}>
@@ -375,15 +375,15 @@ export const YearlyActivity = () => {
                         ? 'Upcoming Date'
                         : 'Historical Record'}
                     </Badge>
-                    <span className="text-xs text-slate-500 font-mono tabular-nums">{selectedDate.date}</span>
+                    <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">{selectedDate.date}</span>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  <h3 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight">
                     Activity Details
                   </h3>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400">Total Intensity:</span>
+                  <span className="text-xs text-[var(--text-secondary)]">Total Intensity:</span>
                   <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg font-mono tabular-nums">
                     Level {selectedDate.intensityLevel} • {selectedDate.totalCount} Actions
                   </span>
@@ -392,50 +392,50 @@ export const YearlyActivity = () => {
 
               {selectedDate.totalCount > 0 || selectedDate.focusMinutes > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 flex flex-col justify-between">
+                  <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-emerald-400 mb-2">
                       <CheckCircle2 className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Habits Completed</span>
                     </div>
-                    <div className="text-2xl font-black text-white font-mono tabular-nums">
+                    <div className="text-2xl font-black text-[var(--text-primary)] font-mono tabular-nums">
                       {selectedDate.completedHabits}
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">Verified check-ins</p>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1">Verified check-ins</p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 flex flex-col justify-between">
+                  <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-blue-400 mb-2">
                       <Target className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Tasks Finished</span>
                     </div>
-                    <div className="text-2xl font-black text-white font-mono tabular-nums">
+                    <div className="text-2xl font-black text-[var(--text-primary)] font-mono tabular-nums">
                       {selectedDate.completedTasks}
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">Deliverables completed</p>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1">Deliverables completed</p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 flex flex-col justify-between">
+                  <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-amber-400 mb-2">
                       <Clock className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Deep Work Focus</span>
                     </div>
-                    <div className="text-2xl font-black text-white font-mono tabular-nums">
+                    <div className="text-2xl font-black text-[var(--text-primary)] font-mono tabular-nums">
                       {selectedDate.focusMinutes}m
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 font-mono tabular-nums">
                       {(selectedDate.focusMinutes / 60).toFixed(1)} hours logged
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 flex flex-col justify-between">
+                  <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
                     <div className="flex items-center gap-2 text-purple-400 mb-2">
                       <Sparkles className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Total Actions</span>
                     </div>
-                    <div className="text-2xl font-black text-white font-mono tabular-nums">
+                    <div className="text-2xl font-black text-[var(--text-primary)] font-mono tabular-nums">
                       {selectedDate.totalCount}
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1">
                       Canonical ActivityEvents
                     </p>
                   </div>

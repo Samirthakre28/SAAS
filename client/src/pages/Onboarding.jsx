@@ -159,18 +159,18 @@ export const Onboarding = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100 flex flex-col justify-between p-4 sm:p-8 font-sans selection:bg-emerald-500 selection:text-slate-950">
+    <div className="min-h-screen bg-[#090D16] text-[var(--text-primary)] flex flex-col justify-between p-4 sm:p-8 font-sans selection:bg-emerald-500 selection:text-slate-950">
       {/* =========================================================================
           TOP PROGRESS BAR & STEP COUNTER
       ========================================================================= */}
       <div className="max-w-2xl mx-auto w-full">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--border-default)]">
           <Link to="/" className="flex items-center gap-2.5">
             <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 shadow-md shadow-emerald-500/20">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <span className="font-extrabold text-white text-base tracking-tight">Student OS</span>
+              <span className="font-extrabold text-[var(--text-primary)] text-base tracking-tight">Student OS</span>
               <span className="hidden sm:inline-block ml-2 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">
                 First-Time Setup
               </span>
@@ -178,13 +178,13 @@ export const Onboarding = () => {
           </Link>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-400 font-medium">
+            <span className="text-xs text-[var(--text-secondary)] font-medium">
               Step <span className="text-emerald-400 font-bold">{currentStep}</span> of 5
             </span>
             <button
               type="button"
               onClick={handleRestart}
-              className="text-[11px] text-slate-400 hover:text-white flex items-center gap-1 transition-colors px-2 py-1 rounded-lg hover:bg-slate-900"
+              className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1 transition-colors px-2 py-1 rounded-lg hover:bg-[var(--bg-surface)]"
               title="Reset onboarding form"
             >
               <RotateCcw className="w-3 h-3" />
@@ -194,7 +194,7 @@ export const Onboarding = () => {
         </div>
 
         {/* Progress Line */}
-        <div className="mt-4 h-1.5 w-full bg-slate-900 rounded-full overflow-hidden">
+        <div className="mt-4 h-1.5 w-full bg-[var(--bg-surface)] rounded-full overflow-hidden">
           <div
             className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
             style={{ width: `${(currentStep / 5) * 100}%` }}
@@ -206,68 +206,68 @@ export const Onboarding = () => {
           MAIN ONBOARDING CARD CONTAINER
       ========================================================================= */}
       <div className="max-w-2xl mx-auto w-full my-auto py-8">
-        <div className="bg-slate-900/60 border border-slate-800 backdrop-blur-xl p-6 sm:p-8 rounded-2xl shadow-2xl relative">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] backdrop-blur-xl p-6 sm:p-8 rounded-2xl shadow-2xl relative">
           {/* STEP 1: WELCOME & CORE PROMISE */}
           {currentStep === 1 && (
             <div className="space-y-6 animate-in fade-in duration-150">
               <div className="text-center max-w-lg mx-auto">
                 <Badge variant="emerald" size="sm" className="mb-3">Welcome to Student OS</Badge>
-                <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">
                   Build Better Habits. Master Your Semester.
                 </h1>
                 <p className="text-xs sm:text-sm text-emerald-400 font-semibold mt-2 uppercase tracking-wider">
                   Plan. Execute. Track. Compete. Improve.
                 </p>
-                <p className="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-2 leading-relaxed">
                   Student OS brings your assignments, daily habit rhythms, Pomodoro focus blocks, and performance analytics together in one cohesive workspace.
                 </p>
               </div>
 
               {/* Four Pillars Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-start gap-3">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-start gap-3">
                   <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
                     <Flame className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-xs font-bold text-white">Habit Rhythms</h2>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                    <h2 className="text-xs font-bold text-[var(--text-primary)]">Habit Rhythms</h2>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                       Build daily discipline, protect multi-day streaks, and avoid academic burnout.
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-start gap-3">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-start gap-3">
                   <div className="w-9 h-9 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
                     <Target className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-xs font-bold text-white">Coursework Planner</h2>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                    <h2 className="text-xs font-bold text-[var(--text-primary)]">Coursework Planner</h2>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                       Prioritize semester deliverables and organize daily tasks by urgency and importance.
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-start gap-3">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-start gap-3">
                   <div className="w-9 h-9 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0">
                     <Clock className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-xs font-bold text-white">Focus Mode</h2>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                    <h2 className="text-xs font-bold text-[var(--text-primary)]">Focus Mode</h2>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                       Distraction-free Pomodoro study intervals with verified session logging.
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-start gap-3">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-start gap-3">
                   <div className="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
                     <BarChart3 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-xs font-bold text-white">Productivity Score</h2>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                    <h2 className="text-xs font-bold text-[var(--text-primary)]">Productivity Score</h2>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                       Transparent formula (0.50H + 0.30T + 0.20F) measuring sustained daily execution.
                     </p>
                   </div>
@@ -275,7 +275,7 @@ export const Onboarding = () => {
               </div>
 
               {/* Local Demo Disclaimer */}
-              <div className="p-3 rounded-xl bg-slate-950/40 border border-slate-800/80 text-[11px] text-slate-400 flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
                 <Info className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
                   This onboarding flow is a simulated frontend demonstration. Preferences entered here are stored in local React state.
@@ -288,8 +288,8 @@ export const Onboarding = () => {
           {currentStep === 2 && (
             <div className="space-y-5 animate-in fade-in duration-150">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black text-white">Student Profile</h1>
-                <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                <h1 className="text-xl sm:text-2xl font-black text-[var(--text-primary)]">Student Profile</h1>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
                   Set up your academic identity for profile badges and peer rankings.
                 </p>
               </div>
@@ -297,11 +297,11 @@ export const Onboarding = () => {
               <div className="space-y-4">
                 {/* Display Name */}
                 <div>
-                  <label htmlFor="onb-name" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="onb-name" className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                     Display Name <span className="text-rose-400">*</span>
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <User className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="onb-name"
                       type="text"
@@ -311,10 +311,10 @@ export const Onboarding = () => {
                         if (errors.name) setErrors({ ...errors, name: null })
                       }}
                       placeholder="e.g. Alex Chen"
-                      className={`w-full bg-slate-950 border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none transition-colors ${
+                      className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                         errors.name
                           ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                          : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                          : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
                       }`}
                     />
                   </div>
@@ -328,11 +328,11 @@ export const Onboarding = () => {
 
                 {/* Username */}
                 <div>
-                  <label htmlFor="onb-username" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="onb-username" className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                     Student Username <span className="text-rose-400">*</span>
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-mono select-none">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs font-mono select-none">
                       @
                     </span>
                     <input
@@ -344,10 +344,10 @@ export const Onboarding = () => {
                         if (errors.username) setErrors({ ...errors, username: null })
                       }}
                       placeholder="alexchen_ai"
-                      className={`w-full bg-slate-950 border rounded-xl pl-8 pr-4 py-2.5 text-xs sm:text-sm text-white font-mono placeholder-slate-600 focus:outline-none transition-colors ${
+                      className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-8 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] font-mono placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                         errors.username
                           ? 'border-rose-500/80 focus:border-rose-500 ring-1 ring-rose-500/20'
-                          : 'border-slate-800 focus:border-emerald-500 ring-emerald-500/20'
+                          : 'border-[var(--border-default)] focus:border-emerald-500 ring-emerald-500/20'
                       }`}
                     />
                   </div>
@@ -361,18 +361,18 @@ export const Onboarding = () => {
 
                 {/* Institution (Optional) */}
                 <div>
-                  <label htmlFor="onb-institution" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    College / University <span className="text-slate-500 font-normal lowercase">(optional)</span>
+                  <label htmlFor="onb-institution" className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
+                    College / University <span className="text-[var(--text-muted)] font-normal lowercase">(optional)</span>
                   </label>
                   <div className="relative">
-                    <Building2 className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Building2 className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="onb-institution"
                       type="text"
                       value={profile.institution}
                       onChange={(e) => setProfile({ ...profile, institution: e.target.value })}
                       placeholder="e.g. IIT Delhi"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -380,31 +380,31 @@ export const Onboarding = () => {
                 {/* Degree & Academic Year (Optional) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="onb-degree" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                      Course / Degree <span className="text-slate-500 font-normal lowercase">(optional)</span>
+                    <label htmlFor="onb-degree" className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
+                      Course / Degree <span className="text-[var(--text-muted)] font-normal lowercase">(optional)</span>
                     </label>
                     <div className="relative">
-                      <GraduationCap className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <GraduationCap className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="onb-degree"
                         type="text"
                         value={profile.degree}
                         onChange={(e) => setProfile({ ...profile, degree: e.target.value })}
                         placeholder="e.g. Computer Science"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label htmlFor="onb-year" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                      Academic Year <span className="text-slate-500 font-normal lowercase">(optional)</span>
+                    <label htmlFor="onb-year" className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
+                      Academic Year <span className="text-[var(--text-muted)] font-normal lowercase">(optional)</span>
                     </label>
                     <select
                       id="onb-year"
                       value={profile.academicYear}
                       onChange={(e) => setProfile({ ...profile, academicYear: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                     >
                       {ACADEMIC_YEARS.map((yr) => (
                         <option key={yr} value={yr}>
@@ -422,15 +422,15 @@ export const Onboarding = () => {
           {currentStep === 3 && (
             <div className="space-y-6 animate-in fade-in duration-150">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black text-white">Study Preferences</h1>
-                <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                <h1 className="text-xl sm:text-2xl font-black text-[var(--text-primary)]">Study Preferences</h1>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
                   Customize your focus blocks, daily targets, and weekly rhythm.
                 </p>
               </div>
 
               {/* Focus Areas (Multiple Select) */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-2">
                   Primary Focus Areas (Select multiple)
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -443,26 +443,26 @@ export const Onboarding = () => {
                         onClick={() => handleToggleFocusArea(area.id)}
                         className={`p-3 rounded-xl border cursor-pointer select-none transition-all flex items-center justify-between ${
                           isSelected
-                            ? 'bg-emerald-500/15 border-emerald-500/60 text-white'
-                            : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                            ? 'bg-emerald-500/15 border-emerald-500/60 text-[var(--text-primary)]'
+                            : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-default)]'
                         }`}
                       >
                         <div className="flex items-center gap-3">
                           <div
                             className={`p-2 rounded-lg ${
-                              isSelected ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'
+                              isSelected ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                             }`}
                           >
                             <Icon className="w-4 h-4" />
                           </div>
                           <div>
                             <span className="text-xs font-bold block">{area.label}</span>
-                            <span className="text-[10px] text-slate-400">{area.desc}</span>
+                            <span className="text-[10px] text-[var(--text-secondary)]">{area.desc}</span>
                           </div>
                         </div>
                         <div
                           className={`w-5 h-5 rounded-md border flex items-center justify-center ${
-                            isSelected ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-slate-700'
+                            isSelected ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-[var(--border-default)]'
                           }`}
                         >
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -475,7 +475,7 @@ export const Onboarding = () => {
 
               {/* Preferred Focus Duration */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-2">
                   Preferred Pomodoro Duration
                 </label>
                 <div className="grid grid-cols-3 gap-2.5">
@@ -488,11 +488,11 @@ export const Onboarding = () => {
                         onClick={() => setPreferences({ ...preferences, focusDuration: dur.value })}
                         className={`p-3 rounded-xl border text-center transition-all ${
                           isSelected
-                            ? 'bg-emerald-500/20 border-emerald-500 text-white'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                            ? 'bg-emerald-500/20 border-emerald-500 text-[var(--text-primary)]'
+                            : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                         }`}
                       >
-                        <span className="text-base font-extrabold text-white block">{dur.label}</span>
+                        <span className="text-base font-extrabold text-[var(--text-primary)] block">{dur.label}</span>
                         <span className="text-[10px] text-emerald-400 font-medium block mt-0.5">{dur.tag}</span>
                       </button>
                     )
@@ -504,7 +504,7 @@ export const Onboarding = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Daily Study Target */}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                     Daily Study Target (Hours)
                   </label>
                   <div className="grid grid-cols-5 gap-1.5">
@@ -518,7 +518,7 @@ export const Onboarding = () => {
                           className={`py-2 rounded-lg border text-center font-bold text-xs transition-all ${
                             isSelected
                               ? 'bg-emerald-500 text-slate-950 border-emerald-500'
-                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                              : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-default)]'
                           }`}
                         >
                           {hr}h
@@ -530,7 +530,7 @@ export const Onboarding = () => {
 
                 {/* First Day of Week */}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                     First Day of Week
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -544,7 +544,7 @@ export const Onboarding = () => {
                           className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
                             isSelected
                               ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
-                              : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                              : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                           }`}
                         >
                           {day}
@@ -561,8 +561,8 @@ export const Onboarding = () => {
           {currentStep === 4 && (
             <div className="space-y-5 animate-in fade-in duration-150">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black text-white">Starter Habits</h1>
-                <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                <h1 className="text-xl sm:text-2xl font-black text-[var(--text-primary)]">Starter Habits</h1>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
                   Choose suggested habits to anchor your daily routine. You can select none, some, or all.
                 </p>
               </div>
@@ -576,8 +576,8 @@ export const Onboarding = () => {
                       onClick={() => handleToggleHabit(habit.id)}
                       className={`p-3.5 rounded-xl border cursor-pointer select-none transition-all flex items-center justify-between ${
                         isSelected
-                          ? 'bg-emerald-500/15 border-emerald-500/60 text-white'
-                          : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-emerald-500/15 border-emerald-500/60 text-[var(--text-primary)]'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-default)]'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -585,23 +585,23 @@ export const Onboarding = () => {
                           className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                             isSelected
                               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-slate-800 text-slate-400'
+                              : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                           }`}
                         >
                           <Flame className="w-4 h-4" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <h2 className="text-xs sm:text-sm font-bold text-white">{habit.title}</h2>
+                            <h2 className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">{habit.title}</h2>
                             <Badge variant="default" size="sm">{habit.category}</Badge>
                           </div>
-                          <p className="text-[11px] text-slate-400 mt-0.5">{habit.desc}</p>
+                          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{habit.desc}</p>
                         </div>
                       </div>
 
                       <div
                         className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                          isSelected ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-slate-700'
+                          isSelected ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-[var(--border-default)]'
                         }`}
                       >
                         {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -611,8 +611,8 @@ export const Onboarding = () => {
                 })}
               </div>
 
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                <span className="font-semibold text-slate-300">Note: </span>
+              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                <span className="font-semibold text-[var(--text-primary)]">Note: </span>
                 Starter habits are recommendations for your workspace. You can customize target values, units, and weekday frequencies later in the Habits dashboard.
               </p>
             </div>
@@ -622,8 +622,8 @@ export const Onboarding = () => {
           {currentStep === 5 && (
             <div className="space-y-6 animate-in fade-in duration-150">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black text-white">Review & Complete Setup</h1>
-                <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                <h1 className="text-xl sm:text-2xl font-black text-[var(--text-primary)]">Review & Complete Setup</h1>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
                   Confirm your student preferences. You can always modify them later in Settings.
                 </p>
               </div>
@@ -631,9 +631,9 @@ export const Onboarding = () => {
               {/* Review Sections */}
               <div className="space-y-3.5 text-xs">
                 {/* 1. Profile Summary */}
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-2 mb-2.5">
-                    <span className="font-bold text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2 mb-2.5">
+                    <span className="font-bold text-[var(--text-primary)] uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                       <User className="w-3.5 h-3.5 text-emerald-400" />
                       Student Profile
                     </span>
@@ -645,30 +645,30 @@ export const Onboarding = () => {
                       Edit
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-slate-300">
+                  <div className="grid grid-cols-2 gap-2 text-[var(--text-primary)]">
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Name</span>
-                      <span className="font-semibold text-white">{profile.name}</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Name</span>
+                      <span className="font-semibold text-[var(--text-primary)]">{profile.name}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Username</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Username</span>
                       <span className="font-mono text-emerald-400 font-semibold">@{profile.username}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Institution</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Institution</span>
                       <span>{profile.institution || 'Not specified'}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Degree & Year</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Degree & Year</span>
                       <span>{profile.degree || 'Not specified'} ({profile.academicYear})</span>
                     </div>
                   </div>
                 </div>
 
                 {/* 2. Study Preferences Summary */}
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-2 mb-2.5">
-                    <span className="font-bold text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2 mb-2.5">
+                    <span className="font-bold text-[var(--text-primary)] uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-purple-400" />
                       Study Rhythm
                     </span>
@@ -680,9 +680,9 @@ export const Onboarding = () => {
                       Edit
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-slate-300">
+                  <div className="grid grid-cols-2 gap-2 text-[var(--text-primary)]">
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Focus Areas</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Focus Areas</span>
                       <div className="flex flex-wrap gap-1 mt-0.5">
                         {preferences.focusAreas.map((fa) => (
                           <Badge key={fa} variant="default" size="sm" className="capitalize">
@@ -692,24 +692,24 @@ export const Onboarding = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Focus Duration</span>
-                      <span className="font-semibold text-white">{preferences.focusDuration} minutes / session</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Focus Duration</span>
+                      <span className="font-semibold text-[var(--text-primary)]">{preferences.focusDuration} minutes / session</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Daily Target</span>
-                      <span className="font-semibold text-white">{preferences.dailyTargetHours} hours / day</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Daily Target</span>
+                      <span className="font-semibold text-[var(--text-primary)]">{preferences.dailyTargetHours} hours / day</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Week Starts On</span>
-                      <span className="font-semibold text-white">{preferences.weekStartsOn}</span>
+                      <span className="text-[var(--text-muted)] text-[11px] block">Week Starts On</span>
+                      <span className="font-semibold text-[var(--text-primary)]">{preferences.weekStartsOn}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* 3. Starter Habits Summary */}
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-2 mb-2.5">
-                    <span className="font-bold text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                  <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2 mb-2.5">
+                    <span className="font-bold text-[var(--text-primary)] uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                       <Flame className="w-3.5 h-3.5 text-amber-400" />
                       Starter Habits ({selectedHabits.length})
                     </span>
@@ -728,7 +728,7 @@ export const Onboarding = () => {
                         return (
                           <span
                             key={hid}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-200"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-default)] text-[11px] text-[var(--text-primary)]"
                           >
                             <Check className="w-3 h-3 text-emerald-400" />
                             {h ? h.title : hid}
@@ -737,7 +737,7 @@ export const Onboarding = () => {
                       })}
                     </div>
                   ) : (
-                    <span className="text-slate-500 italic">No starter habits selected (you can create custom habits anytime).</span>
+                    <span className="text-[var(--text-muted)] italic">No starter habits selected (you can create custom habits anytime).</span>
                   )}
                 </div>
               </div>
@@ -755,7 +755,7 @@ export const Onboarding = () => {
                   <div className="pt-2 flex items-center gap-3">
                     <Link
                       to="/"
-                      className="text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg transition-colors"
+                      className="text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-secondary)] hover:bg-slate-700 px-3 py-1.5 rounded-lg transition-colors"
                     >
                       Return to Landing Page
                     </Link>
@@ -774,7 +774,7 @@ export const Onboarding = () => {
           {/* =========================================================================
               NAVIGATION CONTROLS (BACK & CONTINUE)
           ========================================================================= */}
-          <div className="flex items-center justify-between pt-6 border-t border-slate-800/80 mt-8">
+          <div className="flex items-center justify-between pt-6 border-t border-[var(--border-default)] mt-8">
             {currentStep > 1 ? (
               <Button
                 type="button"
@@ -786,7 +786,7 @@ export const Onboarding = () => {
                 Back
               </Button>
             ) : (
-              <Link to="/" className="text-xs font-semibold text-slate-500 hover:text-slate-300">
+              <Link to="/" className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]">
                 Cancel
               </Link>
             )}
@@ -821,7 +821,7 @@ export const Onboarding = () => {
       {/* =========================================================================
           FOOTER BRANDING
       ========================================================================= */}
-      <div className="max-w-2xl mx-auto w-full text-center text-xs text-slate-600 pt-4">
+      <div className="max-w-2xl mx-auto w-full text-center text-xs text-[var(--text-muted)] pt-4">
         Student OS &copy; 2026. Plan. Execute. Track. Compete. Improve.
       </div>
     </div>

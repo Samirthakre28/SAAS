@@ -12,10 +12,21 @@ const startServer = async () => {
   })
 
   // Graceful shutdown
+  let isShuttingDown = false
   const handleExit = async (signal) => {
+    if (isShuttingDown) return
+    isShuttingDown = true
     console.log(`\n🛑 Received ${signal}. Shutting down gracefully...`)
-    await disconnectDB()
-    server.close(() => {
+
+    const forceTimer = setTimeout(() => {
+      console.error('⚠️ Forced shutdown after 10s timeout.')
+      process.exit(1)
+    }, 10000)
+    forceTimer.unref()
+
+    server.close(async () => {
+      await disconnectDB()
+      clearTimeout(forceTimer)
       console.log('✅ Student OS server closed.')
       process.exit(0)
     })

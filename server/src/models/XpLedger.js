@@ -8,6 +8,7 @@ const XP_REASONS = [
   'focus_block',
   'streak_7_day',
   'streak_30_day',
+  'achievement_unlock',
   'admin_adjustment'
 ]
 

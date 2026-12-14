@@ -1,6 +1,8 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect, useCallback } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
+import { useTheme } from '../hooks/useTheme.js'
+import { subscriptionsApi, paymentsApi, usersApi, getApiErrorMessage } from '../services/api.js'
 import {
   Globe,
   Calendar,
@@ -16,12 +18,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Check,
-  Sliders
+  Sliders,
+  Loader2
 } from 'lucide-react'
 import { Card } from '../components/ui/Card.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
-import { mockUser } from '../data/mockData.js'
 
 // Initial default settings state
 const DEFAULT_SETTINGS = {
@@ -56,14 +58,159 @@ const DEFAULT_SETTINGS = {
   soundAlerts: true
 }
 
+const loadRazorpayScript = () => {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true)
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+    document.body.appendChild(script)
+  })
+}
+
 export const Settings = () => {
   const navigate = useNavigate()
-  const { logout } = useAuth()
-  const [activeTab, setActiveTab] = useState('account')
+  const [searchParams] = useSearchParams()
+  const { user: authUser, logout } = useAuth()
+  const { themeMode, setThemeMode } = useTheme()
+  const initialTab = searchParams.get('tab') || 'account'
+  const [activeTab, setActiveTab] = useState(initialTab)
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [saveFeedback, setSaveFeedback] = useState('')
   const [exporting, setExporting] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  const [plans, setPlans] = useState([])
+  const [entitlement, setEntitlement] = useState(null)
+  const [billingHistory, setBillingHistory] = useState({ subscriptions: [], payments: [] })
+  const [billingLoading, setBillingLoading] = useState(false)
+  const [checkoutBusyPlan, setCheckoutBusyPlan] = useState('')
+  const [paymentMessage, setPaymentMessage] = useState({ type: '', text: '' })
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' })
+  const [passwordBusy, setPasswordBusy] = useState(false)
+  const [passwordFeedback, setPasswordFeedback] = useState({ type: '', text: '' })
+  const [deactivatePassword, setDeactivatePassword] = useState('')
+  const [deactivateBusy, setDeactivateBusy] = useState(false)
+  const [deactivateError, setDeactivateError] = useState('')
+
+  const loadSubscriptionData = useCallback(async () => {
+    setBillingLoading(true)
+    try {
+      const [plansRes, curRes, histRes] = await Promise.all([
+        subscriptionsApi.getPlans(),
+        subscriptionsApi.getCurrent(),
+        subscriptionsApi.getHistory()
+      ])
+      setPlans(plansRes.data?.data?.plans || [])
+      setEntitlement(curRes.data?.data || null)
+      setBillingHistory(histRes.data?.data || { subscriptions: [], payments: [] })
+    } catch {
+      // Keep UI resilient
+    } finally {
+      setBillingLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      subscriptionsApi.getPlans(),
+      subscriptionsApi.getCurrent(),
+      subscriptionsApi.getHistory()
+    ])
+      .then(([plansRes, curRes, histRes]) => {
+        if (cancelled) return
+        setPlans(plansRes.data?.data?.plans || [])
+        setEntitlement(curRes.data?.data || null)
+        setBillingHistory(histRes.data?.data || { subscriptions: [], payments: [] })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const handleStartCheckout = async (planCode) => {
+    if (checkoutBusyPlan) return
+    setCheckoutBusyPlan(planCode)
+    setPaymentMessage({ type: '', text: '' })
+    try {
+      const orderRes = await paymentsApi.createOrder(planCode)
+      const order = orderRes.data?.data
+      if (!order) throw new Error('Order creation returned empty payload.')
+
+      if (!order.gatewayConfigured || !order.keyId) {
+        setPaymentMessage({
+          type: 'info',
+          text: `Test order ${order.orderId} created (${order.planName} • ₹${order.amountInr}), but Razorpay live/test credentials (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured on the server.`
+        })
+        await loadSubscriptionData()
+        return
+      }
+
+      const scriptLoaded = await loadRazorpayScript()
+      if (!scriptLoaded || !window.Razorpay) {
+        setPaymentMessage({
+          type: 'error',
+          text: 'Unable to load Razorpay Checkout script. Check your network connection.'
+        })
+        return
+      }
+
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: 'Student OS',
+        description: `${order.planName} (${order.durationDays} days)`,
+        order_id: order.orderId,
+        prefill: {
+          name: authUser?.displayName || authUser?.username || '',
+          email: authUser?.email || ''
+        },
+        theme: { color: '#10B981' },
+        handler: async (response) => {
+          try {
+            await paymentsApi.verifyPayment({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature
+            })
+            setPaymentMessage({
+              type: 'success',
+              text: `${order.planName} activated! Your Student OS Premium pass is now active.`
+            })
+            await loadSubscriptionData()
+          } catch (verifyErr) {
+            setPaymentMessage({
+              type: 'error',
+              text: getApiErrorMessage(verifyErr, 'Payment verification failed.')
+            })
+          }
+        }
+      })
+
+      rzp.on('payment.failed', (failResp) => {
+        setPaymentMessage({
+          type: 'error',
+          text: failResp?.error?.description || 'Razorpay payment failed or was cancelled.'
+        })
+      })
+
+      rzp.open()
+    } catch (err) {
+      setPaymentMessage({
+        type: 'error',
+        text: getApiErrorMessage(err, 'Unable to initiate checkout.')
+      })
+    } finally {
+      setCheckoutBusyPlan('')
+    }
+  }
 
   const handleSignOut = async () => {
     if (isLoggingOut) return
@@ -87,9 +234,75 @@ export const Settings = () => {
   }
 
   // Save handlers per section
-  const handleSaveAccountPreferences = (e) => {
+  const handleSaveAccountPreferences = async (e) => {
     e.preventDefault()
-    triggerSuccess('Account & regional preferences updated locally (Mock State).')
+    try {
+      await usersApi.updateProfile({
+        timezone: settings.timezone,
+        preferences: {
+          weekStartsOn: settings.weekStartsOn.toLowerCase()
+        }
+      })
+      triggerSuccess('Timezone and calendar preferences saved to your account.')
+    } catch (err) {
+      triggerSuccess(getApiErrorMessage(err, 'Failed to save preferences.'))
+    }
+  }
+
+  const handleUpdateVisibility = async (visibilityValue, label) => {
+    setSettings((prev) => ({ ...prev, profileVisibility: visibilityValue }))
+    try {
+      await usersApi.updateProfile({ visibility: visibilityValue })
+      triggerSuccess(`Profile visibility saved as ${label}.`)
+    } catch (err) {
+      triggerSuccess(getApiErrorMessage(err, 'Failed to update visibility.'))
+    }
+  }
+
+  const handleToggleLeaderboardOptIn = async () => {
+    const nextVal = !settings.showOnLeaderboard
+    setSettings((prev) => ({ ...prev, showOnLeaderboard: nextVal }))
+    try {
+      await usersApi.updateProfile({ preferences: { leaderboardOptIn: nextVal } })
+      triggerSuccess('Leaderboard opt-in preference saved.')
+    } catch (err) {
+      triggerSuccess(getApiErrorMessage(err, 'Failed to update leaderboard preference.'))
+    }
+  }
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault()
+    if (passwordBusy) return
+    setPasswordBusy(true)
+    setPasswordFeedback({ type: '', text: '' })
+    try {
+      await usersApi.changePassword(passwordForm)
+      setPasswordForm({ currentPassword: '', newPassword: '' })
+      setPasswordFeedback({ type: 'success', text: 'Password updated successfully.' })
+    } catch (err) {
+      setPasswordFeedback({
+        type: 'error',
+        text: getApiErrorMessage(err, 'Unable to change password.')
+      })
+    } finally {
+      setPasswordBusy(false)
+    }
+  }
+
+  const handleDeactivateAccount = async (e) => {
+    e.preventDefault()
+    if (deactivateBusy || !deactivatePassword) return
+    setDeactivateBusy(true)
+    setDeactivateError('')
+    try {
+      await usersApi.deactivateAccount(deactivatePassword)
+      await logout().catch(() => {})
+      navigate('/login', { replace: true })
+    } catch (err) {
+      setDeactivateError(getApiErrorMessage(err, 'Unable to deactivate account.'))
+    } finally {
+      setDeactivateBusy(false)
+    }
   }
 
   const handleSaveFocusPreferences = (e) => {
@@ -131,21 +344,21 @@ export const Settings = () => {
       const exportPayload = {
         exportedAt: new Date().toISOString(),
         user: {
-          id: mockUser.id,
-          username: mockUser.username,
-          displayName: mockUser.displayName,
-          email: mockUser.email,
-          institution: mockUser.institution,
-          degree: mockUser.degree
+          id: authUser?.id || '',
+          username: authUser?.username || 'student',
+          displayName: authUser?.displayName || 'Student',
+          email: authUser?.email || '',
+          institution: authUser?.institution || '',
+          degree: authUser?.degree || ''
         },
         localPreferences: settings,
-        note: 'Student OS Local Data Export'
+        note: 'Student OS Account Export'
       }
 
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportPayload, null, 2))
       const downloadAnchor = document.createElement('a')
       downloadAnchor.setAttribute('href', dataStr)
-      downloadAnchor.setAttribute('download', `student_os_settings_${mockUser.username}.json`)
+      downloadAnchor.setAttribute('download', `student_os_settings_${authUser?.username || 'student'}.json`)
       document.body.appendChild(downloadAnchor)
       downloadAnchor.click()
       downloadAnchor.remove()
@@ -178,10 +391,10 @@ export const Settings = () => {
               Local Demo State
             </Badge>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             Settings & Preferences
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             Configure your academic rhythm, notification thresholds, focus defaults, and privacy controls.
           </p>
         </div>
@@ -208,7 +421,7 @@ export const Settings = () => {
           <button
             type="button"
             onClick={() => setSaveFeedback('')}
-            className="text-emerald-400 hover:text-white ml-2 text-xs"
+            className="text-emerald-400 hover:text-[var(--text-primary)] ml-2 text-xs"
           >
             ✕
           </button>
@@ -216,7 +429,7 @@ export const Settings = () => {
       )}
 
       {/* Settings Navigation Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-800 scrollbar-none">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-[var(--border-default)] scrollbar-none">
         {navTabs.map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
@@ -228,7 +441,7 @@ export const Settings = () => {
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 isActive
                   ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -242,13 +455,13 @@ export const Settings = () => {
           2. ACCOUNT & REGIONAL PREFERENCES
       ========================================================================= */}
       {activeTab === 'account' && (
-        <Card className="p-6 space-y-6 bg-slate-900 border-slate-800">
-          <div className="border-b border-slate-800 pb-4">
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
+        <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
+          <div className="border-b border-[var(--border-default)] pb-4">
+            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
               <Globe className="w-4 h-4 text-emerald-400" />
               Account & Regional Preferences
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Configure date formats and timezone anchors. Streaks calculate according to your selected timezone cut-off.
             </p>
           </div>
@@ -257,14 +470,14 @@ export const Settings = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Timezone */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-emerald-400" />
                   Timezone Anchor
                 </label>
                 <select
                   value={settings.timezone}
                   onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 >
                   <option value="Asia/Kolkata">Asia/Kolkata (IST, UTC+05:30) [Default]</option>
                   <option value="America/New_York">America/New_York (EST, UTC-05:00)</option>
@@ -273,70 +486,70 @@ export const Settings = () => {
                   <option value="Asia/Dubai">Asia/Dubai (GST, UTC+04:00)</option>
                   <option value="Asia/Singapore">Asia/Singapore (SGT, UTC+08:00)</option>
                 </select>
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Local display anchor only. Does not alter backend server clock.
                 </span>
               </div>
 
               {/* Date Format */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-emerald-400" />
                   Date Format
                 </label>
                 <select
                   value={settings.dateFormat}
                   onChange={(e) => setSettings({ ...settings, dateFormat: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 >
                   <option value="YYYY-MM-DD">YYYY-MM-DD (ISO 8601 • 2026-11-06)</option>
                   <option value="DD/MM/YYYY">DD/MM/YYYY (UK / India • 06/11/2026)</option>
                   <option value="MM/DD/YYYY">MM/DD/YYYY (US Standard • 11/06/2026)</option>
                 </select>
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Controls how calendar dates render across planner and habits.
                 </span>
               </div>
 
               {/* First Day of Week */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                   First Day of Week
                 </label>
                 <select
                   value={settings.weekStartsOn}
                   onChange={(e) => setSettings({ ...settings, weekStartsOn: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 >
                   <option value="Monday">Monday (Academic Standard)</option>
                   <option value="Sunday">Sunday</option>
                   <option value="Saturday">Saturday</option>
                 </select>
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Determines weekly rhythm columns in Daily Planner and Analysis.
                 </span>
               </div>
 
               {/* Language */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                   Interface Language
                 </label>
                 <select
                   value={settings.language}
                   onChange={(e) => setSettings({ ...settings, language: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 >
                   <option value="en-US">English (Academic Standard)</option>
                 </select>
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Additional student localized languages planned for future versions.
                 </span>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
+            <div className="pt-4 border-t border-[var(--border-default)] flex items-center justify-between">
+              <span className="text-[11px] text-[var(--text-secondary)]">
                 Changes apply immediately in local state
               </span>
               <Button type="submit" variant="primary" size="sm">
@@ -351,60 +564,84 @@ export const Settings = () => {
           3. APPEARANCE PREFERENCES
       ========================================================================= */}
       {activeTab === 'appearance' && (
-        <Card className="p-6 space-y-6 bg-slate-900 border-slate-800">
-          <div className="border-b border-slate-800 pb-4">
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <Palette className="w-4 h-4 text-emerald-400" />
+        <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
+          <div className="border-b border-[var(--border-default)] pb-4">
+            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Palette className="w-4 h-4 text-[var(--accent-emerald)]" />
               Appearance & Theme
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Student OS is engineered with a high-contrast dark palette to reduce eye fatigue during late study sessions.
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Choose between Light Mode, Dark Mode, or automatic system appearance. Changes apply immediately across all pages.
             </p>
           </div>
 
           <div className="space-y-4">
-            {/* Active Theme Card */}
             <div>
-              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                Active Theme
+              <label className="block text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider mb-2">
+                Theme Preference
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl border-2 border-emerald-500/80 bg-slate-950 text-white relative">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-sm text-white">Midnight Dark (Default)</span>
-                    <Badge variant="emerald" size="sm">Active</Badge>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Deep charcoal (#090D16) background with emerald accents. Optimized for low-light study blocks.
-                  </p>
-                  <div className="mt-3 flex items-center gap-1.5">
-                    <span className="w-4 h-4 rounded-full bg-slate-950 border border-slate-700" />
-                    <span className="w-4 h-4 rounded-full bg-slate-900 border border-slate-700" />
-                    <span className="w-4 h-4 rounded-full bg-emerald-500" />
-                    <span className="w-4 h-4 rounded-full bg-purple-500" />
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/40 text-slate-400 opacity-70">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-sm text-slate-300">High Contrast Slate</span>
-                    <Badge variant="default" size="sm">Preview</Badge>
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Extra high-contrast borders for accessibility and reading outdoors.
-                  </p>
-                  <div className="mt-3 flex items-center gap-1.5">
-                    <span className="w-4 h-4 rounded-full bg-black border border-slate-700" />
-                    <span className="w-4 h-4 rounded-full bg-slate-800 border border-slate-700" />
-                    <span className="w-4 h-4 rounded-full bg-emerald-400" />
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: 'light',
+                    title: 'Light Mode',
+                    desc: 'Clean #F5F5F7 canvas with crisp #FFFFFF surfaces for daytime clarity.',
+                    swatches: ['bg-[#F5F5F7]', 'bg-[#FFFFFF]', 'bg-[#10B981]']
+                  },
+                  {
+                    id: 'dark',
+                    title: 'Dark Mode',
+                    desc: 'Calm #111113 canvas with #1C1C1E surfaces for low-light focus.',
+                    swatches: ['bg-[#111113]', 'bg-[#1C1C1E]', 'bg-[#10B981]']
+                  },
+                  {
+                    id: 'system',
+                    title: 'System Auto',
+                    desc: 'Automatically matches your macOS, Windows, or mobile appearance.',
+                    swatches: ['bg-[#F5F5F7]', 'bg-[#1C1C1E]', 'bg-[#0A84FF]']
+                  }
+                ].map((opt) => {
+                  const active = themeMode === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setThemeMode(opt.id)
+                        triggerSuccess(`Theme updated to ${opt.title}.`)
+                      }}
+                      className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? 'border-emerald-500 bg-[var(--accent-emerald-soft)]/50'
+                          : 'border-[var(--border-default)] bg-[var(--bg-secondary)] hover:border-[var(--border-active)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="font-semibold text-sm text-[var(--text-primary)]">
+                          {opt.title}
+                        </span>
+                        {active && <Badge variant="emerald" size="sm">Active</Badge>}
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        {opt.desc}
+                      </p>
+                      <div className="mt-3 flex items-center gap-1.5">
+                        {opt.swatches.map((sw, idx) => (
+                          <span
+                            key={idx}
+                            className={`w-4 h-4 rounded-full ${sw} border border-[var(--border-default)]`}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
             {/* Accent Highlight Selection */}
             <div>
-              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-2">
                 Brand Accent Accentuation
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -425,8 +662,8 @@ export const Settings = () => {
                       }}
                       className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
                         isSelected
-                          ? 'border-emerald-500/80 bg-slate-950 text-white'
-                          : 'border-slate-800 bg-slate-950/50 text-slate-400 hover:border-slate-700'
+                          ? 'border-emerald-500/80 bg-[var(--bg-secondary)] text-[var(--text-primary)]'
+                          : 'border-[var(--border-default)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                       }`}
                     >
                       <span className={`w-3 h-3 rounded-full ${item.color}`} />
@@ -445,28 +682,28 @@ export const Settings = () => {
           4. NOTIFICATIONS PREFERENCES
       ========================================================================= */}
       {activeTab === 'notifications' && (
-        <Card className="p-6 space-y-6 bg-slate-900 border-slate-800">
-          <div className="border-b border-slate-800 pb-4">
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
+        <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
+          <div className="border-b border-[var(--border-default)] pb-4">
+            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
               <Bell className="w-4 h-4 text-emerald-400" />
               Notifications & Study Reminders
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Simulated notification toggles. Browser notifications are not delivered over the network in demo mode.
             </p>
           </div>
 
           <div className="space-y-3">
             {/* 1. Daily Habit Reminder */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex items-start justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs sm:text-sm font-bold text-white">Daily Evening Review</p>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Daily Evening Review</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Receive an evening check-in reminder before midnight if habits are pending.
                 </p>
                 {settings.dailyHabitReminder && (
                   <div className="mt-3 flex items-center gap-2">
-                    <span className="text-[11px] text-slate-400">Trigger Time:</span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">Trigger Time:</span>
                     <input
                       type="time"
                       value={settings.dailyReminderTime}
@@ -474,7 +711,7 @@ export const Settings = () => {
                         setSettings({ ...settings, dailyReminderTime: e.target.value })
                         triggerSuccess(`Daily reminder time set to ${e.target.value}`)
                       }}
-                      className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-emerald-500"
+                      className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                 )}
@@ -483,7 +720,7 @@ export const Settings = () => {
                 type="button"
                 onClick={() => handleToggleNotification('dailyHabitReminder')}
                 className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.dailyHabitReminder ? 'bg-emerald-500' : 'bg-slate-800'
+                  settings.dailyHabitReminder ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                 }`}
               >
                 <span
@@ -495,10 +732,10 @@ export const Settings = () => {
             </div>
 
             {/* 2. Task Due-Date Reminders */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs sm:text-sm font-bold text-white">Task Deadline Reminders</p>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Task Deadline Reminders</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Alert 60 minutes prior to scheduled task due times in Daily Planner.
                 </p>
               </div>
@@ -506,7 +743,7 @@ export const Settings = () => {
                 type="button"
                 onClick={() => handleToggleNotification('taskDueReminders')}
                 className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.taskDueReminders ? 'bg-emerald-500' : 'bg-slate-800'
+                  settings.taskDueReminders ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                 }`}
               >
                 <span
@@ -518,10 +755,10 @@ export const Settings = () => {
             </div>
 
             {/* 3. Focus Session Notifications */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs sm:text-sm font-bold text-white">Focus Session Chimes</p>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Focus Session Chimes</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Audio alerts when a Pomodoro timer block finishes and break begins.
                 </p>
               </div>
@@ -529,7 +766,7 @@ export const Settings = () => {
                 type="button"
                 onClick={() => handleToggleNotification('focusSessionAlerts')}
                 className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.focusSessionAlerts ? 'bg-emerald-500' : 'bg-slate-800'
+                  settings.focusSessionAlerts ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                 }`}
               >
                 <span
@@ -541,10 +778,10 @@ export const Settings = () => {
             </div>
 
             {/* 4. Weekly Productivity Summary */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs sm:text-sm font-bold text-white">Weekly Performance Digest</p>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Weekly Performance Digest</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Receive a Monday morning breakdown of your weekly productivity score and habits.
                 </p>
               </div>
@@ -552,7 +789,7 @@ export const Settings = () => {
                 type="button"
                 onClick={() => handleToggleNotification('weeklyProductivitySummary')}
                 className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.weeklyProductivitySummary ? 'bg-emerald-500' : 'bg-slate-800'
+                  settings.weeklyProductivitySummary ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                 }`}
               >
                 <span
@@ -564,10 +801,10 @@ export const Settings = () => {
             </div>
 
             {/* 5. Achievement Notifications */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs sm:text-sm font-bold text-white">Achievement & Streak Alerts</p>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Achievement & Streak Alerts</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Instant celebration banner when reaching level milestones or earning XP badges.
                 </p>
               </div>
@@ -575,7 +812,7 @@ export const Settings = () => {
                 type="button"
                 onClick={() => handleToggleNotification('achievementAlerts')}
                 className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.achievementAlerts ? 'bg-emerald-500' : 'bg-slate-800'
+                  settings.achievementAlerts ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                 }`}
               >
                 <span
@@ -593,13 +830,13 @@ export const Settings = () => {
           5. PRIVACY & SOCIAL VISIBILITY
       ========================================================================= */}
       {activeTab === 'privacy' && (
-        <Card className="p-6 space-y-6 bg-slate-900 border-slate-800">
-          <div className="border-b border-slate-800 pb-4">
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
+        <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
+          <div className="border-b border-[var(--border-default)] pb-4">
+            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
               <Shield className="w-4 h-4 text-emerald-400" />
               Privacy & Social Visibility
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Control what classmates can see. Your specific habit and task names are strictly confidential.
             </p>
           </div>
@@ -607,7 +844,7 @@ export const Settings = () => {
           <div className="space-y-5">
             {/* Profile Visibility Tiers */}
             <div>
-              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-2">
                 Profile Visibility Level
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -632,21 +869,18 @@ export const Settings = () => {
                   return (
                     <div
                       key={item.id}
-                      onClick={() => {
-                        setSettings({ ...settings, profileVisibility: item.id })
-                        triggerSuccess(`Profile visibility set to ${item.title}.`)
-                      }}
+                      onClick={() => handleUpdateVisibility(item.id, item.title)}
                       className={`p-4 rounded-xl border cursor-pointer select-none transition-all ${
                         isSelected
-                          ? 'bg-emerald-500/10 border-emerald-500/50 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                          ? 'bg-emerald-500/10 border-emerald-500/50 text-[var(--text-primary)]'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-white">{item.title}</span>
+                        <span className="font-bold text-xs text-[var(--text-primary)]">{item.title}</span>
                         {isSelected && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">{item.desc}</p>
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{item.desc}</p>
                     </div>
                   )
                 })}
@@ -654,21 +888,18 @@ export const Settings = () => {
             </div>
 
             {/* Leaderboard Opt-In Toggle */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs sm:text-sm font-bold text-white">Show on Class Leaderboard</p>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">Show on Class Leaderboard</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Display your username, current level, and weekly XP on the peer leaderboard.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setSettings({ ...settings, showOnLeaderboard: !settings.showOnLeaderboard })
-                  triggerSuccess('Leaderboard preference updated.')
-                }}
+                onClick={handleToggleLeaderboardOptIn}
                 className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.showOnLeaderboard ? 'bg-emerald-500' : 'bg-slate-800'
+                  settings.showOnLeaderboard ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                 }`}
               >
                 <span
@@ -680,10 +911,10 @@ export const Settings = () => {
             </div>
 
             {/* Privacy Guarantee Banner */}
-            <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400 flex items-start gap-3">
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)] flex items-start gap-3">
               <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold text-slate-200">Strict Data Boundary: </span>
+                <span className="font-semibold text-[var(--text-primary)]">Strict Data Boundary: </span>
                 <span>
                   Student OS never exposes individual habit titles (e.g. &quot;LeetCode 215&quot;), task descriptions, journal notes, or detailed focus timestamps to other students.
                 </span>
@@ -697,13 +928,13 @@ export const Settings = () => {
           6. FOCUS PREFERENCES
       ========================================================================= */}
       {activeTab === 'focus' && (
-        <Card className="p-6 space-y-6 bg-slate-900 border-slate-800">
-          <div className="border-b border-slate-800 pb-4">
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
+        <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
+          <div className="border-b border-[var(--border-default)] pb-4">
+            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
               <Timer className="w-4 h-4 text-emerald-400" />
               Focus Mode Timer Presets
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Configure default session durations for the Pomodoro timer in Focus Mode.
             </p>
           </div>
@@ -712,7 +943,7 @@ export const Settings = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Focus Duration */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                   Focus Duration (Minutes)
                 </label>
                 <input
@@ -721,16 +952,16 @@ export const Settings = () => {
                   max="120"
                   value={settings.focusDurationMinutes}
                   onChange={(e) => setSettings({ ...settings, focusDurationMinutes: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 />
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Recommended: 25 mins (Pomodoro) or 50 mins (Deep Work).
                 </span>
               </div>
 
               {/* Short Break */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                   Short Break (Minutes)
                 </label>
                 <input
@@ -739,16 +970,16 @@ export const Settings = () => {
                   max="30"
                   value={settings.shortBreakMinutes}
                   onChange={(e) => setSettings({ ...settings, shortBreakMinutes: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 />
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Recommended: 5 mins after standard focus sprint.
                 </span>
               </div>
 
               {/* Long Break */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                   Long Break (Minutes)
                 </label>
                 <input
@@ -757,29 +988,29 @@ export const Settings = () => {
                   max="60"
                   value={settings.longBreakMinutes}
                   onChange={(e) => setSettings({ ...settings, longBreakMinutes: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 />
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Recommended: 15–20 mins for full recovery.
                 </span>
               </div>
 
               {/* Long Break Interval */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5">
                   Long Break Interval
                 </label>
                 <select
                   value={settings.longBreakInterval}
                   onChange={(e) => setSettings({ ...settings, longBreakInterval: Number(e.target.value) })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                 >
                   <option value={2}>Every 2 sessions</option>
                   <option value={3}>Every 3 sessions</option>
                   <option value={4}>Every 4 sessions (Classic)</option>
                   <option value={5}>Every 5 sessions</option>
                 </select>
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Sessions required before triggering a long rest period.
                 </span>
               </div>
@@ -787,16 +1018,16 @@ export const Settings = () => {
 
             {/* Additional Focus Toggles */}
             <div className="pt-2 space-y-3">
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-white">Auto-Start Breaks</p>
-                  <p className="text-[11px] text-slate-400">Automatically start countdown when focus timer elapses</p>
+                  <p className="text-xs font-bold text-[var(--text-primary)]">Auto-Start Breaks</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Automatically start countdown when focus timer elapses</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSettings({ ...settings, autoStartBreaks: !settings.autoStartBreaks })}
                   className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                    settings.autoStartBreaks ? 'bg-emerald-500' : 'bg-slate-800'
+                    settings.autoStartBreaks ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                   }`}
                 >
                   <span
@@ -807,16 +1038,16 @@ export const Settings = () => {
                 </button>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-white">Audio Chimes</p>
-                  <p className="text-[11px] text-slate-400">Play subtle gong tone at completion</p>
+                  <p className="text-xs font-bold text-[var(--text-primary)]">Audio Chimes</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Play subtle gong tone at completion</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSettings({ ...settings, soundAlerts: !settings.soundAlerts })}
                   className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                    settings.soundAlerts ? 'bg-emerald-500' : 'bg-slate-800'
+                    settings.soundAlerts ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
                   }`}
                 >
                   <span
@@ -828,8 +1059,8 @@ export const Settings = () => {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
+            <div className="pt-4 border-t border-[var(--border-default)] flex items-center justify-between">
+              <span className="text-[11px] text-[var(--text-secondary)]">
                 Timer defaults update your local Focus Mode preset
               </span>
               <Button type="submit" variant="primary" size="sm">
@@ -846,52 +1077,179 @@ export const Settings = () => {
       {activeTab === 'session' && (
         <div className="space-y-6">
           {/* Active Pass Banner */}
-          <div className="p-6 rounded-2xl bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-950 border border-emerald-500/30 relative overflow-hidden">
+          <div
+            className={`p-6 rounded-2xl border relative overflow-hidden ${
+              entitlement?.isPremium
+                ? 'bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-950 border-emerald-500/30'
+                : 'bg-[var(--bg-surface)] border-[var(--border-default)]'
+            }`}
+          >
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="emerald" size="sm">Active Student Pass</Badge>
-                  <span className="text-xs text-slate-400">Valid until Aug 31, 2026</span>
+                  <Badge variant={entitlement?.isPremium ? 'emerald' : 'default'} size="sm">
+                    {entitlement?.isPremium ? 'Active Student Pass' : 'Free Starter Plan'}
+                  </Badge>
+                  {entitlement?.endsAt && (
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      Valid until {new Date(entitlement.endsAt).toLocaleDateString()}
+                    </span>
+                  )}
                 </div>
-                <h3 className="text-lg sm:text-xl font-extrabold text-white">
-                  3-Month Semester Pass (Premium)
+                <h3 className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)]">
+                  {entitlement?.planName || 'Free Starter'}
                 </h3>
-                <p className="text-xs text-slate-300 mt-1 max-w-xl">
-                  Full student access active: includes Pomodoro timers, AI routine coaching, 365-day heatmap analysis, and peer podium rankings.
+                <p className="text-xs text-[var(--text-primary)] mt-1 max-w-xl">
+                  {entitlement?.isPremium
+                    ? `Full student access active: unlimited habits, full analytics, and ${entitlement.aiMonthlyLimit} AI Coach requests/month.`
+                    : `Free tier active: up to ${entitlement?.activeHabitsLimit ?? 5} active habits and ${entitlement?.aiMonthlyLimit ?? 5} AI Coach requests/month.`}
                 </p>
               </div>
               <div className="text-right sm:self-center shrink-0">
-                <span className="text-2xl font-black text-emerald-400">{mockUser.daysRemaining}</span>
-                <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Days Remaining</p>
+                <span className="text-2xl font-black text-emerald-400">
+                  {entitlement?.isPremium ? entitlement.daysRemaining : 'Free'}
+                </span>
+                <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] font-semibold">
+                  {entitlement?.isPremium ? 'Days Remaining' : 'Current Tier'}
+                </p>
               </div>
             </div>
           </div>
 
+          {paymentMessage.text && (
+            <div
+              className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
+                paymentMessage.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : paymentMessage.type === 'error'
+                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+              }`}
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{paymentMessage.text}</span>
+            </div>
+          )}
+
+          {/* Prepaid Passes (Razorpay) */}
+          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+            <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-emerald-400" />
+                  Prepaid Student OS Passes
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  One-time INR passes with zero recurring auto-debit surprises.
+                </p>
+              </div>
+              {billingLoading && <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {plans
+                .filter((p) => p.planCode !== 'free')
+                .map((plan) => (
+                  <div
+                    key={plan.planCode}
+                    className={`p-4 rounded-xl border flex flex-col justify-between ${
+                      plan.isPopular
+                        ? 'bg-emerald-500/5 border-emerald-500/40'
+                        : 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-bold text-sm text-[var(--text-primary)]">{plan.name}</span>
+                        {plan.savingsBadge && (
+                          <Badge variant="emerald" size="sm">{plan.savingsBadge}</Badge>
+                        )}
+                      </div>
+                      <p className="text-2xl font-black text-[var(--text-primary)] mt-2">
+                        ₹{plan.priceInr}
+                        <span className="text-xs font-normal text-[var(--text-secondary)]"> / {plan.durationDays} days</span>
+                      </p>
+                      <ul className="mt-3 space-y-1.5 text-[11px] text-[var(--text-primary)]">
+                        {plan.features.map((feat) => (
+                          <li key={feat} className="flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <Button
+                      variant={plan.isPopular ? 'primary' : 'outline'}
+                      size="sm"
+                      disabled={Boolean(checkoutBusyPlan)}
+                      onClick={() => handleStartCheckout(plan.planCode)}
+                      className="w-full mt-4"
+                    >
+                      {checkoutBusyPlan === plan.planCode ? 'Creating Order...' : `Get ${plan.name}`}
+                    </Button>
+                  </div>
+                ))}
+            </div>
+          </Card>
+
+          {/* Payment & Subscription History */}
+          {billingHistory.payments.length > 0 && (
+            <Card className="p-6 space-y-3 bg-[var(--bg-surface)] border-[var(--border-default)]">
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Payment History</h3>
+              <div className="divide-y divide-[var(--border-subtle)] text-xs">
+                {billingHistory.payments.map((p) => (
+                  <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="font-semibold text-[var(--text-primary)]">{p.planCode}</span>
+                      <span className="text-[var(--text-muted)] ml-2">({p.orderId})</span>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {new Date(p.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-bold text-[var(--text-primary)]">₹{p.amountInr}</span>
+                      <Badge
+                        variant={p.status === 'captured' ? 'emerald' : p.status === 'failed' ? 'rose' : 'default'}
+                        size="sm"
+                        className="ml-2"
+                      >
+                        {p.status}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
           {/* Account & Session Controls */}
-          <Card className="p-6 space-y-4 bg-slate-900 border-slate-800">
-            <div className="border-b border-slate-800 pb-3">
-              <h2 className="text-base font-bold text-white">Student Session & Data</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Manage your active local session and export records.
+          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+            <div className="border-b border-[var(--border-default)] pb-3">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">Student Session & Data</h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Manage your active authenticated session and export records.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800/80">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Signed In As</span>
-                <p className="text-white font-bold mt-0.5">{mockUser.displayName}</p>
-                <p className="text-slate-400 text-[11px] mt-0.5">{mockUser.email}</p>
+              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Signed In As</span>
+                <p className="text-[var(--text-primary)] font-bold mt-0.5">
+                  {authUser?.displayName || authUser?.username || 'Student'}
+                </p>
+                <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">{authUser?.email || 'Authenticated'}</p>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800/80">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Session Origin</span>
-                <p className="text-emerald-400 font-bold mt-0.5">Frontend Mock Session</p>
-                <p className="text-slate-400 text-[11px] mt-0.5">Local React State • Isolated</p>
+              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
+                <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Session Origin</span>
+                <p className="text-emerald-400 font-bold mt-0.5">HttpOnly Cookie Session</p>
+                <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">MongoDB-backed • Server-verified</p>
               </div>
             </div>
 
             {/* Actions: Export & Sign Out */}
-            <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="pt-3 border-t border-[var(--border-default)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <Button
                 variant="secondary"
                 size="sm"
@@ -915,16 +1273,73 @@ export const Settings = () => {
             </div>
           </Card>
 
-          {/* Account Deletion Info (Disallowed in demo) */}
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/60 text-xs text-slate-400 flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-semibold text-slate-300">Account Deletion Policy: </span>
-              <span>
-                Permanent account deletion is disabled in this demonstration build. In production deployment, students can initiate data deletion through university compliance and verified email confirmation.
-              </span>
+          {/* Change Password */}
+          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+            <div className="border-b border-[var(--border-default)] pb-3">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">Change Password</h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Update your account password (minimum 8 characters).
+              </p>
             </div>
-          </div>
+            {passwordFeedback.text && (
+              <p className={`text-xs ${passwordFeedback.type === 'success' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {passwordFeedback.text}
+              </p>
+            )}
+            <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Current Password</label>
+                <input
+                  type="password"
+                  required
+                  value={passwordForm.currentPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={passwordForm.newPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <Button type="submit" variant="secondary" size="sm" disabled={passwordBusy}>
+                {passwordBusy ? 'Updating...' : 'Update Password'}
+              </Button>
+            </form>
+          </Card>
+
+          {/* Account Deactivation */}
+          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border border-rose-500/20">
+            <div className="border-b border-[var(--border-default)] pb-3">
+              <h2 className="text-base font-bold text-rose-400">Deactivate Account</h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Deactivating disables login and hides your profile while preserving audit integrity. Enter your password to confirm.
+              </p>
+            </div>
+            {deactivateError && <p className="text-xs text-rose-400">{deactivateError}</p>}
+            <form onSubmit={handleDeactivateAccount} className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+              <div className="flex-1">
+                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Confirm Password</label>
+                <input
+                  type="password"
+                  required
+                  value={deactivatePassword}
+                  onChange={(e) => setDeactivatePassword(e.target.value)}
+                  placeholder="Enter your current password"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-rose-500"
+                />
+              </div>
+              <Button type="submit" variant="danger" size="sm" disabled={deactivateBusy || !deactivatePassword}>
+                {deactivateBusy ? 'Deactivating...' : 'Deactivate Account'}
+              </Button>
+            </form>
+          </Card>
         </div>
       )}
     </div>

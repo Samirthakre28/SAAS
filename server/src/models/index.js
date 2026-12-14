@@ -6,6 +6,7 @@ import Task from './Task.js'
 import FocusSession from './FocusSession.js'
 import ActivityEvent from './ActivityEvent.js'
 import XpLedger from './XpLedger.js'
+import UserAchievement from './UserAchievement.js'
 import Friendship from './Friendship.js'
 import Subscription from './Subscription.js'
 import Payment from './Payment.js'
@@ -20,6 +21,7 @@ export {
   FocusSession,
   ActivityEvent,
   XpLedger,
+  UserAchievement,
   Friendship,
   Subscription,
   Payment,
@@ -35,6 +37,7 @@ export default {
   FocusSession,
   ActivityEvent,
   XpLedger,
+  UserAchievement,
   Friendship,
   Subscription,
   Payment,

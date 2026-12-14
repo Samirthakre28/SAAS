@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AreaChart,
@@ -12,687 +12,589 @@ import {
 import {
   CheckCircle2,
   Circle,
-  Flame,
-  Timer,
   CalendarDays,
   ArrowRight,
-  TrendingUp,
   Play,
-  Target,
-  BarChart3,
-  Activity,
   Award,
-  Clock,
-  Sparkles
+  Trophy,
+  Users,
+  Flame,
+  Loader2
 } from 'lucide-react'
 import { Card } from '../components/ui/Card.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
 import { ProgressBar } from '../components/ui/ProgressBar.jsx'
+import { useAuth } from '../hooks/useAuth.js'
 import {
-  mockUser,
-  mockHabits,
-  mockTasks,
-  mockFocusSummary,
-  mockWeeklyAnalytics
-} from '../data/mockData.js'
+  habitsApi,
+  tasksApi,
+  focusApi,
+  analyticsApi,
+  xpApi,
+  achievementsApi,
+  friendsApi,
+  leaderboardApi
+} from '../services/api.js'
 
-// Custom Dark Recharts Tooltip declared at module scope for purity
-const CustomChartTooltip = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
+const ChartTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null
+  return (
+    <div
+      style={{
+        backgroundColor: 'var(--chart-tooltip-bg)',
+        borderColor: 'var(--chart-tooltip-border)',
+        boxShadow: 'var(--shadow-card)'
+      }}
+      className="px-3 py-2 rounded-xl border text-xs space-y-1"
+    >
+      <p className="font-semibold text-[var(--text-primary)]">{label}</p>
+      {payload.map((item) => (
+        <div key={item.dataKey} className="flex items-center justify-between gap-4">
+          <span className="text-[var(--text-secondary)]">{item.name}</span>
+          <span className="font-semibold text-[var(--accent-emerald)] tabular-nums">
+            {item.value}%
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const ActivityRings = ({ habitPct = 0, taskPct = 0, focusPct = 0 }) => {
+  const rings = [
+    { r: 44, pct: habitPct, color: '#10B981' },
+    { r: 34, pct: taskPct, color: '#0A84FF' },
+    { r: 24, pct: focusPct, color: '#F59E0B' }
+  ]
+  return (
+    <svg viewBox="0 0 112 112" className="w-24 h-24 shrink-0 -rotate-90" aria-hidden="true">
+      {rings.map((ring) => {
+        const c = 2 * Math.PI * ring.r
+        const clamped = Math.min(100, Math.max(0, ring.pct))
+        const offset = c - (clamped / 100) * c
+        return (
+          <g key={ring.r}>
+            <circle
+              cx="56"
+              cy="56"
+              r={ring.r}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="7"
+              className="text-[var(--bg-secondary)]"
+            />
+            <circle
+              cx="56"
+              cy="56"
+              r={ring.r}
+              fill="none"
+              stroke={ring.color}
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeDasharray={c}
+              strokeDashoffset={offset}
+              className="transition-all duration-500 ease-out"
+            />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+const TODAY_FORMATTED = new Date().toLocaleDateString('en-US', {
+  weekday: 'long',
+  month: 'short',
+  day: 'numeric'
+})
+
+export const Overview = () => {
+  const { user: authUser } = useAuth()
+  const [loading, setLoading] = useState(true)
+  const [habits, setHabits] = useState([])
+  const [tasks, setTasks] = useState([])
+  const [focusStats, setFocusStats] = useState({ todayMinutes: 0, todaySessions: 0 })
+  const [analytics, setAnalytics] = useState(null)
+  const [gamification, setGamification] = useState({
+    xp: null,
+    recentAchievements: [],
+    unlockedCount: 0,
+    totalAchievements: 0,
+    friendsCount: 0,
+    leaderboardPreview: [],
+    currentUserRank: null
+  })
+  const [busyId, setBusyId] = useState(null)
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const [habRes, taskRes, focusRes, anaRes, xpRes, achRes, frRes, lbRes] =
+        await Promise.all([
+          habitsApi.list().catch(() => null),
+          tasksApi.list().catch(() => null),
+          focusApi.getStats().catch(() => null),
+          analyticsApi.getSummary({ range: '7d' }).catch(() => null),
+          xpApi.getSummary({ limit: 5 }).catch(() => null),
+          achievementsApi.list().catch(() => null),
+          friendsApi.list().catch(() => null),
+          leaderboardApi.getWeekly({ scope: 'friends', limit: 3 }).catch(() => null)
+        ])
+
+      setHabits(habRes?.data?.data?.habits || [])
+      setTasks(taskRes?.data?.data?.tasks || [])
+      if (focusRes?.data?.data) setFocusStats(focusRes.data.data)
+      if (anaRes?.data?.data) setAnalytics(anaRes.data.data)
+
+      const achData = achRes?.data?.data
+      const xpData = xpRes?.data?.data
+      const fData = frRes?.data?.data
+      const lbData = lbRes?.data?.data
+
+      setGamification({
+        xp: xpData || null,
+        recentAchievements: achData?.recentUnlocks || [],
+        unlockedCount: achData?.summary?.unlockedCount || 0,
+        totalAchievements: achData?.summary?.totalAchievements || 0,
+        friendsCount: fData?.counts?.friends || 0,
+        leaderboardPreview: lbData?.entries || [],
+        currentUserRank: lbData?.currentUserRank || null
+      })
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadOverview()
+  }, [loadOverview])
+
+  const handleToggleHabit = async (habit) => {
+    if (busyId) return
+    setBusyId(habit.id)
+    try {
+      if (habit.completedToday) {
+        await habitsApi.undoCheckIn(habit.id)
+      } else {
+        await habitsApi.checkIn(habit.id, habit.habitType === 'measurable' ? { actualValue: habit.targetValue } : {})
+      }
+      await loadOverview()
+    } catch {
+      // Keep UI responsive
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleToggleTask = async (task) => {
+    if (busyId) return
+    setBusyId(task.id)
+    try {
+      if (task.status === 'completed') {
+        await tasksApi.reopen(task.id)
+      } else {
+        await tasksApi.complete(task.id)
+      }
+      await loadOverview()
+    } catch {
+      // Keep UI responsive
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const firstName = (authUser?.displayName || authUser?.username || 'Student').split(' ')[0]
+  const todayFormatted = TODAY_FORMATTED
+
+  const scheduledHabits = habits.filter((h) => h.status === 'active' && h.isScheduledToday !== false)
+  const completedHabitsCount = scheduledHabits.filter((h) => h.completedToday).length
+  const completedTasksCount = tasks.filter((t) => t.status === 'completed').length
+
+  const todayScore = analytics?.today?.score ?? 0
+  const habitPct = analytics?.today?.components?.habitConsistency?.score ?? (scheduledHabits.length > 0 ? Math.round((completedHabitsCount / scheduledHabits.length) * 100) : 0)
+  const taskPct = analytics?.today?.components?.taskCompletion?.score ?? (tasks.length > 0 ? Math.round((completedTasksCount / tasks.length) * 100) : 0)
+  const focusPct = analytics?.today?.components?.focusTarget?.score ?? Math.min(100, Math.round(((focusStats.todayMinutes || 0) / 120) * 100))
+  const chartData = analytics?.chartData || []
+
+  if (loading) {
     return (
-      <div className="p-3 rounded-xl bg-slate-950/95 border border-slate-800 shadow-xl text-xs space-y-1">
-        <p className="font-bold text-white mb-1">{label} (Week 10)</p>
-        {payload.map((item) => (
-          <div key={item.dataKey} className="flex items-center justify-between gap-4">
-            <span className="text-slate-400 capitalize">{item.name}:</span>
-            <span className="font-bold text-emerald-400">
-              {item.value} {item.dataKey === 'focusMinutes' ? 'mins' : '%'}
-            </span>
-          </div>
-        ))}
+      <div className="py-24 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
+        <Loader2 className="w-6 h-6 animate-spin text-[var(--accent-emerald)]" />
+        <p className="text-sm font-medium">Loading your workspace...</p>
       </div>
     )
   }
-  return null
-}
-
-// Quick navigation modules list
-const QUICK_NAV_MODULES = [
-  {
-    title: 'Habits',
-    desc: '5 active daily routines',
-    path: '/habits',
-    icon: Flame,
-    color: 'text-emerald-400',
-    bg: 'bg-emerald-500/10 border-emerald-500/20'
-  },
-  {
-    title: 'Planner',
-    desc: 'Coursework & deadlines',
-    path: '/planner',
-    icon: CalendarDays,
-    color: 'text-blue-400',
-    bg: 'bg-blue-500/10 border-blue-500/20'
-  },
-  {
-    title: 'Focus Mode',
-    desc: 'Pomodoro timer (25m/50m)',
-    path: '/focus',
-    icon: Timer,
-    color: 'text-purple-400',
-    bg: 'bg-purple-500/10 border-purple-500/20'
-  },
-  {
-    title: 'Analysis',
-    desc: 'Score breakdown & reports',
-    path: '/analysis',
-    icon: BarChart3,
-    color: 'text-amber-400',
-    bg: 'bg-amber-500/10 border-amber-500/20'
-  },
-  {
-    title: 'Yearly Activity',
-    desc: '365-day consistency grid',
-    path: '/yearly',
-    icon: Activity,
-    color: 'text-teal-400',
-    bg: 'bg-teal-500/10 border-teal-500/20'
-  },
-  {
-    title: 'Achievements',
-    desc: `Level ${mockUser.level} • 5 of 8 unlocked`,
-    path: '/achievements',
-    icon: Award,
-    color: 'text-indigo-400',
-    bg: 'bg-indigo-500/10 border-indigo-500/20'
-  }
-]
-
-export const Overview = () => {
-  // Local state for interactive check-ins
-  const [habits, setHabits] = useState(mockHabits)
-  const [tasks, setTasks] = useState(
-    mockTasks.filter((t) => t.scheduledDate === '2026-11-06')
-  )
-
-  const toggleHabit = (id) => {
-    setHabits((prev) =>
-      prev.map((h) =>
-        h.id === id ? { ...h, completedToday: !h.completedToday } : h
-      )
-    )
-  }
-
-  const toggleTask = (id) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? { ...t, status: t.status === 'completed' ? 'pending' : 'completed' }
-          : t
-      )
-    )
-  }
-
-  const completedHabitsCount = habits.filter((h) => h.completedToday).length
-  const completedTasksCount = tasks.filter((t) => t.status === 'completed').length
-
-  // Recalculate dynamic Productivity Score using standard formula: 0.50H + 0.30T + 0.20F
-  const computedMetrics = useMemo(() => {
-    // Habit Consistency %
-    const hRate = habits.length > 0 ? (completedHabitsCount / habits.length) * 100 : 0
-    // Task Completion %
-    const tRate = tasks.length > 0 ? (completedTasksCount / tasks.length) * 100 : 0
-    // Focus Target % (165m of 200m target = 82.5%)
-    const fRate = Math.min(
-      100,
-      (mockFocusSummary.todayMinutes / mockFocusSummary.targetMinutes) * 100
-    )
-
-    // Formula: 0.50H + 0.30T + 0.20F
-    const score = Math.round(0.5 * hRate + 0.3 * tRate + 0.2 * fRate)
-
-    return {
-      score,
-      habitScore: Math.round(hRate),
-      taskScore: Math.round(tRate),
-      focusScore: Math.round(fRate)
-    }
-  }, [completedHabitsCount, habits.length, completedTasksCount, tasks.length])
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-12 animate-in fade-in duration-200">
-      {/* =========================================================================
-          A. WELCOME HEADER
-      ========================================================================= */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+    <div className="space-y-8 pb-8">
+      {/* 1. Welcome Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="text-xs uppercase tracking-wider text-emerald-400 font-bold">
-              Welcome back, {mockUser.displayName.split(' ')[0]}
-            </span>
-            <span className="text-slate-600">•</span>
-            <span className="text-xs text-slate-400">Friday, Nov 06, 2026</span>
-            <span className="text-slate-600">•</span>
-            <Badge variant="emerald" size="sm">Term Week 10</Badge>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Consistency Dashboard
+          <p className="text-xs font-medium text-[var(--text-secondary)]">{todayFormatted}</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight mt-1">
+            Good to see you, {firstName}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
-            Turn your daily study intentions into consistent execution. Plan, focus, and track your momentum.
-          </p>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link to="/focus">
             <Button variant="primary" size="sm" icon={Play}>
-              Start Focus Session
+              Start Focus
             </Button>
           </Link>
           <Link to="/planner">
             <Button variant="secondary" size="sm" icon={CalendarDays}>
-              View Planner
-            </Button>
-          </Link>
-          <Link to="/habits">
-            <Button variant="outline" size="sm">
-              Manage Habits
+              Planner
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* =========================================================================
-          B. PRODUCTIVITY OVERVIEW (FORMULA SCORE GAUGE + KPI CARDS)
-      ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Productivity Score Detailed Card */}
-        <Card className="lg:col-span-1 flex flex-col justify-between bg-gradient-to-br from-slate-900/90 via-slate-900 to-emerald-950/20 border-emerald-500/30 shadow-lg">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+      {/* 2. Hero Summary: Productivity Score + Activity Rings */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-7 p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-5">
+            <ActivityRings habitPct={habitPct} taskPct={taskPct} focusPct={focusPct} />
+            <div>
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
                 Today&apos;s Productivity Score
               </span>
-              <Badge variant="emerald">
-                {computedMetrics.score >= 80 ? 'Consistent' : 'In Progress'}
-              </Badge>
-            </div>
-
-            <div className="flex items-baseline gap-2 mb-1">
-              <span className="text-5xl font-black text-white tracking-tight">
-                {computedMetrics.score}
-              </span>
-              <span className="text-lg text-slate-400 font-semibold">/ 100</span>
-            </div>
-            <p className="text-xs text-slate-400 mb-5">
-              Calculated via <code className="text-emerald-400 font-mono text-[11px]">0.50H + 0.30T + 0.20F</code>
-            </p>
-
-            {/* Component Formula Breakdown */}
-            <div className="space-y-3 pt-3 border-t border-slate-800/80">
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-slate-300 font-medium">50% Habit Consistency (H)</span>
-                  <span className="text-emerald-400 font-bold">{computedMetrics.habitScore}%</span>
-                </div>
-                <ProgressBar value={computedMetrics.habitScore} color="bg-emerald-500" />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-slate-300 font-medium">30% Task Completion (T)</span>
-                  <span className="text-blue-400 font-bold">{computedMetrics.taskScore}%</span>
-                </div>
-                <ProgressBar value={computedMetrics.taskScore} color="bg-blue-500" />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-slate-300 font-medium">20% Focus Target (F)</span>
-                  <span className="text-amber-400 font-bold">{computedMetrics.focusScore}%</span>
-                </div>
-                <ProgressBar value={computedMetrics.focusScore} color="bg-amber-500" />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-            <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-              <TrendingUp className="w-4 h-4" />
-              +6% vs last week
-            </span>
-            <Link to="/analysis" className="hover:text-white underline">
-              Inspect analysis
-            </Link>
-          </div>
-        </Card>
-
-        {/* 4 Summary Stat Cards */}
-        <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-2 gap-4">
-          {/* Habits Done */}
-          <Card hoverEffect className="p-4 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-slate-400 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Habits Done</span>
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              </div>
-              <p className="text-2xl sm:text-3xl font-extrabold text-white">
-                {completedHabitsCount}{' '}
-                <span className="text-sm font-normal text-slate-400">/ {habits.length}</span>
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                {habits.length - completedHabitsCount} habits remaining for today
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800">
-              <ProgressBar value={completedHabitsCount} max={habits.length} color="bg-emerald-500" />
-            </div>
-          </Card>
-
-          {/* Tasks Due Today */}
-          <Card hoverEffect className="p-4 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-slate-400 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Tasks Due Today</span>
-                <CalendarDays className="w-4 h-4 text-blue-400" />
-              </div>
-              <p className="text-2xl sm:text-3xl font-extrabold text-white">
-                {completedTasksCount}{' '}
-                <span className="text-sm font-normal text-slate-400">/ {tasks.length}</span>
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                1 urgent task due by 18:00
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800">
-              <ProgressBar value={completedTasksCount} max={tasks.length} color="bg-blue-500" />
-            </div>
-          </Card>
-
-          {/* Focus Minutes */}
-          <Card hoverEffect className="p-4 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-slate-400 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Focus Time</span>
-                <Timer className="w-4 h-4 text-amber-400" />
-              </div>
-              <p className="text-2xl sm:text-3xl font-extrabold text-white">
-                {mockFocusSummary.todayMinutes}m{' '}
-                <span className="text-sm font-normal text-slate-400">/ {mockFocusSummary.targetMinutes}m</span>
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                {mockFocusSummary.sessionsCompleted} completed focus blocks
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800">
-              <ProgressBar
-                value={mockFocusSummary.todayMinutes}
-                max={mockFocusSummary.targetMinutes}
-                color="bg-amber-500"
-              />
-            </div>
-          </Card>
-
-          {/* Current Streak */}
-          <Card hoverEffect className="p-4 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between text-slate-400 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Active Streaks</span>
-                <Flame className="w-4 h-4 text-orange-400 fill-orange-400" />
-              </div>
-              <p className="text-2xl sm:text-3xl font-extrabold text-orange-400 flex items-center gap-1.5">
-                28 Days
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                Hydration (28d) • Coding (14d)
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
-              <span className="text-slate-400 text-[11px]">Campus Rank:</span>
-              <span className="text-purple-400 font-bold">Tier IV (#3)</span>
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          C. TODAY'S HABITS & D. TODAY'S TASKS
-      ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* C. Today's Habits Checklist */}
-        <div className="space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">Today&apos;s Habits</h2>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">
-                {completedHabitsCount} / {habits.length}
-              </span>
-            </div>
-            <Link
-              to="/habits"
-              className="text-xs text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1"
-            >
-              <span>View All Habits</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="space-y-2.5">
-            {habits.map((habit) => (
-              <div
-                key={habit.id}
-                onClick={() => toggleHabit(habit.id)}
-                className={`p-3.5 rounded-xl border flex items-center justify-between cursor-pointer select-none transition-all ${
-                  habit.completedToday
-                    ? 'bg-slate-900/40 border-slate-800/60 opacity-80'
-                    : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 shadow-sm'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <button
-                    type="button"
-                    aria-label={`Toggle habit ${habit.title}`}
-                    className="text-emerald-400 hover:scale-105 transition-transform shrink-0"
-                  >
-                    {habit.completedToday ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400 fill-emerald-500/10" />
-                    ) : (
-                      <Circle className="w-5 h-5 text-slate-600 hover:text-emerald-400" />
-                    )}
-                  </button>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-xs sm:text-sm font-semibold truncate transition-all ${
-                        habit.completedToday ? 'line-through text-slate-400' : 'text-slate-100'
-                      }`}
-                    >
-                      {habit.title}
-                    </p>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
-                      <span className="capitalize text-slate-400 font-medium">
-                        {habit.category}
-                      </span>
-                      <span>•</span>
-                      <span>Target: {habit.targetValue} {habit.targetUnit}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-orange-500/10 text-orange-400 text-xs font-bold border border-orange-500/20 shrink-0 ml-2">
-                  <Flame className="w-3.5 h-3.5 fill-orange-400" />
-                  <span>{habit.streak}d</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* D. Today's Tasks List */}
-        <div className="space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">Today&apos;s Tasks</h2>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">
-                {completedTasksCount} / {tasks.length}
-              </span>
-            </div>
-            <Link
-              to="/planner"
-              className="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1"
-            >
-              <span>Open Planner</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="space-y-2.5">
-            {tasks.map((task) => (
-              <div
-                key={task.id}
-                onClick={() => toggleTask(task.id)}
-                className={`p-3.5 rounded-xl border flex items-center justify-between cursor-pointer select-none transition-all ${
-                  task.status === 'completed'
-                    ? 'bg-slate-900/40 border-slate-800/60 opacity-80'
-                    : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 shadow-sm'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <button
-                    type="button"
-                    aria-label={`Toggle task ${task.title}`}
-                    className="text-blue-400 shrink-0"
-                  >
-                    {task.status === 'completed' ? (
-                      <CheckCircle2 className="w-5 h-5 text-blue-400 fill-blue-500/10" />
-                    ) : (
-                      <Circle className="w-5 h-5 text-slate-600 hover:text-blue-400" />
-                    )}
-                  </button>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-xs sm:text-sm font-semibold truncate ${
-                        task.status === 'completed' ? 'line-through text-slate-400' : 'text-slate-100'
-                      }`}
-                    >
-                      {task.title}
-                    </p>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
-                      {task.dueTime && (
-                        <span className="text-amber-400 font-medium">
-                          Due {task.dueTime}
-                        </span>
-                      )}
-                      {task.linkedGoal && (
-                        <>
-                          <span>•</span>
-                          <span className="text-slate-400 truncate flex items-center gap-1">
-                            <Target className="w-3 h-3" />
-                            {task.linkedGoal}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <Badge
-                  variant={
-                    task.priority === 'urgent_important'
-                      ? 'rose'
-                      : task.priority === 'high'
-                      ? 'amber'
-                      : 'default'
-                  }
-                  size="sm"
-                  className="shrink-0 ml-2"
-                >
-                  {task.priority === 'urgent_important' ? 'Urgent' : task.priority}
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-4xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                  {todayScore}%
+                </span>
+                <Badge variant="emerald" size="sm">
+                  0.50H + 0.30T + 0.20F
                 </Badge>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          E. FOCUS SUMMARY & F. WEEKLY PRODUCTIVITY TREND
-      ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* E. Focus Summary Card */}
-        <Card className="lg:col-span-1 p-5 bg-slate-900 border-slate-800 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                  <Clock className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-sm">Focus Summary</h3>
-                  <p className="text-[11px] text-slate-400">Today&apos;s deep work blocks</p>
-                </div>
-              </div>
-              <Badge variant="amber" size="sm">
-                {mockFocusSummary.sessionsCompleted} Sessions
-              </Badge>
-            </div>
-
-            {/* Target Progress */}
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 mb-4">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-slate-300 font-medium">Daily Target</span>
-                <span className="text-amber-400 font-bold">
-                  {mockFocusSummary.todayMinutes} / {mockFocusSummary.targetMinutes} mins
+              <div className="flex items-center gap-4 mt-3 text-xs text-[var(--text-secondary)]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                  Habits {habitPct}%
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#0A84FF]" />
+                  Tasks {taskPct}%
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
+                  Focus {focusPct}%
                 </span>
               </div>
-              <ProgressBar
-                value={mockFocusSummary.todayMinutes}
-                max={mockFocusSummary.targetMinutes}
-                color="bg-amber-500"
-              />
-            </div>
-
-            {/* Recent Sessions */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                Recent Sessions
-              </span>
-              {mockFocusSummary.recentSessions.slice(0, 3).map((s) => (
-                <div
-                  key={s.id}
-                  className="p-2.5 rounded-lg bg-slate-950/40 border border-slate-800/60 flex items-center justify-between text-xs"
-                >
-                  <div className="min-w-0 pr-2">
-                    <p className="text-slate-200 font-medium truncate">{s.label}</p>
-                    <span className="text-[10px] text-slate-400">{s.timeAgo}</span>
-                  </div>
-                  <Badge variant="default" size="sm" className="shrink-0 font-mono">
-                    {s.durationMinutes}m
-                  </Badge>
-                </div>
-              ))}
             </div>
           </div>
 
-          <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-between">
-            <Link to="/focus" className="w-full">
-              <Button variant="primary" size="sm" icon={Play} className="w-full">
-                Start Next Focus Session
-              </Button>
-            </Link>
+          <div className="w-full sm:w-auto flex sm:flex-col gap-3 sm:text-right border-t sm:border-t-0 sm:border-l border-[var(--border-default)] pt-4 sm:pt-0 sm:pl-6">
+            <div className="flex-1 sm:flex-none">
+              <span className="text-[11px] text-[var(--text-muted)] block">Focus Today</span>
+              <span className="text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                {focusStats.todayMinutes || 0}m
+              </span>
+            </div>
+            <div className="flex-1 sm:flex-none">
+              <span className="text-[11px] text-[var(--text-muted)] block">Weekly XP</span>
+              <span className="text-lg font-bold text-[var(--accent-emerald)] tabular-nums">
+                +{gamification.xp?.weeklyXp ?? 0}
+              </span>
+            </div>
           </div>
         </Card>
 
-        {/* F. Weekly Productivity Trend (Recharts Area) */}
-        <Card className="lg:col-span-2 p-5 bg-slate-900 border-slate-800 flex flex-col justify-between">
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-emerald-400" />
-                  7-Day Productivity Trend
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Consistent performance across Term Week 10
-                </p>
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <span className="flex items-center gap-1.5 text-emerald-400">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  Score (0–100)
-                </span>
-                <span className="text-slate-400">Weekly Avg: 84%</span>
-              </div>
+        {/* 7-Day Trend Chart */}
+        <Card className="lg:col-span-5 p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">7-Day Trend</h2>
+              <p className="text-xs text-[var(--text-secondary)]">Daily execution consistency</p>
             </div>
-
-            {/* Recharts Container */}
-            <div className="w-full h-48 sm:h-56">
+            <Link
+              to="/analysis"
+              className="text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1"
+            >
+              Analysis <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="w-full h-36">
+            {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={mockWeeklyAnalytics}
-                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-                >
+                <AreaChart data={chartData} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="scoreTrendGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
+                    <linearGradient id="appleTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.22} />
                       <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
                   <XAxis
-                    dataKey="day"
-                    stroke="#64748B"
+                    dataKey="label"
+                    stroke="var(--chart-axis)"
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
                   />
                   <YAxis
-                    domain={[60, 100]}
-                    stroke="#64748B"
+                    domain={[0, 100]}
+                    stroke="var(--chart-axis)"
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
                   />
-                  <Tooltip content={<CustomChartTooltip />} />
+                  <Tooltip content={<ChartTooltip />} />
                   <Area
                     type="monotone"
                     dataKey="score"
-                    name="Productivity Score"
+                    name="Score"
                     stroke="#10B981"
-                    strokeWidth={2.5}
-                    fill="url(#scoreTrendGradient)"
+                    strokeWidth={2}
+                    fill="url(#appleTrendGrad)"
                   />
                 </AreaChart>
               </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-            <span>Sample telemetry visualization</span>
-            <Link to="/analysis" className="text-emerald-400 hover:underline flex items-center gap-1">
-              Full Analytics Report <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            ) : (
+              <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
+                Complete habits or tasks to build your 7-day trend.
+              </div>
+            )}
           </div>
         </Card>
       </div>
 
-      {/* =========================================================================
-          G. QUICK NAVIGATION TO CORE MODULES
-      ========================================================================= */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            Quick Navigation
-          </h2>
-          <span className="text-xs text-slate-400">Student OS Core Modules</span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {QUICK_NAV_MODULES.map((mod) => {
-            const Icon = mod.icon
-            return (
-              <Link key={mod.title} to={mod.path} className="group">
-                <Card className="p-3.5 bg-slate-900 border-slate-800 hover:border-slate-700 transition-all h-full flex flex-col justify-between group-hover:scale-[1.02]">
-                  <div>
-                    <div className={`w-8 h-8 rounded-lg ${mod.bg} flex items-center justify-center ${mod.color} mb-2`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <h3 className="font-bold text-white text-xs group-hover:text-emerald-400 transition-colors">
-                      {mod.title}
-                    </h3>
-                    <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{mod.desc}</p>
-                  </div>
-                  <div className="mt-3 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px] text-slate-400 group-hover:text-emerald-400">
-                    <span>Open</span>
-                    <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </Card>
+      {/* 3. Today's Habits & Today's Tasks */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Today's Habits */}
+        <Card className="p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">Today&apos;s Habits</h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {completedHabitsCount} of {scheduledHabits.length} completed
+                </p>
+              </div>
+              <Link
+                to="/habits"
+                className="text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1"
+              >
+                All Habits <ArrowRight className="w-3.5 h-3.5" />
               </Link>
-            )
-          })}
-        </div>
+            </div>
+
+            {scheduledHabits.length > 0 ? (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {scheduledHabits.slice(0, 5).map((habit) => (
+                  <button
+                    key={habit.id}
+                    type="button"
+                    disabled={busyId === habit.id}
+                    onClick={() => handleToggleHabit(habit)}
+                    className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-secondary)]/45 px-2 -mx-2 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {habit.completedToday ? (
+                        <CheckCircle2 className="w-5 h-5 text-[var(--accent-emerald)] shrink-0" />
+                      ) : (
+                        <Circle className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
+                      )}
+                      <span
+                        className={`text-sm truncate ${
+                          habit.completedToday
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)] font-medium'
+                        }`}
+                      >
+                        {habit.title}
+                      </span>
+                    </div>
+                    <span className="text-xs text-[var(--text-secondary)] tabular-nums shrink-0 flex items-center gap-1">
+                      <Flame className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+                      {habit.currentStreak || 0}d
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] py-6">
+                No habits scheduled for today. Create your first routine in Habits.
+              </p>
+            )}
+          </div>
+        </Card>
+
+        {/* Today's Tasks */}
+        <Card className="p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">Planner Tasks</h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {completedTasksCount} of {tasks.length} completed
+                </p>
+              </div>
+              <Link
+                to="/planner"
+                className="text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1"
+              >
+                Open Planner <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {tasks.length > 0 ? (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {tasks.slice(0, 5).map((task) => {
+                  const done = task.status === 'completed'
+                  return (
+                    <button
+                      key={task.id}
+                      type="button"
+                      disabled={busyId === task.id}
+                      onClick={() => handleToggleTask(task)}
+                      className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-secondary)]/45 px-2 -mx-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {done ? (
+                          <CheckCircle2 className="w-5 h-5 text-[var(--accent-blue)] shrink-0" />
+                        ) : (
+                          <Circle className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
+                        )}
+                        <span
+                          className={`text-sm truncate ${
+                            done
+                              ? 'line-through text-[var(--text-muted)]'
+                              : 'text-[var(--text-primary)] font-medium'
+                          }`}
+                        >
+                          {task.title}
+                        </span>
+                      </div>
+                      <Badge
+                        variant={
+                          task.priority === 'high'
+                            ? 'rose'
+                            : task.priority === 'medium'
+                            ? 'amber'
+                            : 'default'
+                        }
+                        size="sm"
+                      >
+                        {task.priority || 'medium'}
+                      </Badge>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] py-6">
+                Your task list is clear. Add study tasks in Daily Planner.
+              </p>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {/* 4. Gamification & Social Snapshot */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <Card className="p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                <Trophy className="w-4 h-4 text-[var(--accent-emerald)]" />
+                Level & XP
+              </span>
+              <Badge variant="emerald" size="sm">
+                Lv.{gamification.xp?.level || 1}
+              </Badge>
+            </div>
+            <p className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+              {(gamification.xp?.totalXp ?? 0).toLocaleString()} XP
+            </p>
+            <p className="text-xs text-[var(--text-secondary)] mt-1 mb-3">
+              {gamification.xp?.xpToNextLevel ?? 200} XP to Level {(gamification.xp?.level || 1) + 1}
+            </p>
+            <ProgressBar value={gamification.xp?.progressPercentage ?? 0} height="h-1.5" />
+          </div>
+          <Link
+            to="/achievements"
+            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center justify-between"
+          >
+            <span>{gamification.unlockedCount}/{gamification.totalAchievements} Badges</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </Card>
+
+        <Card className="p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                <Award className="w-4 h-4 text-[var(--accent-amber)]" />
+                Recent Achievements
+              </span>
+            </div>
+            {gamification.recentAchievements.length > 0 ? (
+              <div className="space-y-2">
+                {gamification.recentAchievements.slice(0, 3).map((ach) => (
+                  <div key={ach.key} className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--text-primary)] truncate">{ach.title}</span>
+                    <span className="text-[var(--accent-emerald)] font-semibold tabular-nums shrink-0">
+                      +{ach.xpAwarded} XP
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] py-3">
+                Complete habits or tasks to unlock your first badge.
+              </p>
+            )}
+          </div>
+          <Link
+            to="/achievements"
+            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center justify-between"
+          >
+            <span>View Gallery</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </Card>
+
+        <Card className="p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-[var(--accent-blue)]" />
+                Weekly Rank
+              </span>
+              {gamification.currentUserRank && (
+                <Badge variant="blue" size="sm">
+                  #{gamification.currentUserRank}
+                </Badge>
+              )}
+            </div>
+            {gamification.leaderboardPreview.length > 0 ? (
+              <div className="space-y-2">
+                {gamification.leaderboardPreview.slice(0, 3).map((entry) => (
+                  <div key={entry.userId} className="flex items-center justify-between text-xs">
+                    <span className="text-[var(--text-primary)] font-medium truncate">
+                      #{entry.rank} {entry.displayName}
+                    </span>
+                    <span className="text-[var(--accent-emerald)] font-semibold tabular-nums shrink-0">
+                      +{entry.weeklyXp} XP
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] py-3">
+                {gamification.friendsCount} friends connected
+              </p>
+            )}
+          </div>
+          <Link
+            to="/friends"
+            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center justify-between"
+          >
+            <span>Friends & Leaderboard</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </Card>
       </div>
     </div>
   )

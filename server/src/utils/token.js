@@ -13,13 +13,22 @@ export const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
  *
  * @returns {import('express').CookieOptions}
  */
-export const getAuthCookieOptions = () => ({
-  httpOnly: true,
-  secure: config.env === 'production',
-  sameSite: 'lax',
-  maxAge: COOKIE_MAX_AGE_MS,
-  path: '/'
-})
+export const getAuthCookieOptions = () => {
+  const isProd = config.env === 'production'
+  const sameSite = process.env.COOKIE_SAME_SITE
+    ? process.env.COOKIE_SAME_SITE.trim().toLowerCase()
+    : isProd
+    ? 'none'
+    : 'lax'
+
+  return {
+    httpOnly: true,
+    secure: isProd || sameSite === 'none',
+    sameSite,
+    maxAge: COOKIE_MAX_AGE_MS,
+    path: '/'
+  }
+}
 
 /**
  * Generates a signed JWT containing minimal, safe identity claims: user ID and role.

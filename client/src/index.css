@@ -1,78 +1,121 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --color-canvas: #080B11;
-  --color-surface-subtle: #0E121A;
-  --color-surface-card: #131823;
-  --color-surface-elevated: #1A2130;
-  --color-surface-hover: #222B3D;
-
-  --color-border-subtle: rgba(255, 255, 255, 0.05);
-  --color-border-default: rgba(255, 255, 255, 0.08);
-  --color-border-active: rgba(255, 255, 255, 0.16);
-
-  --color-text-primary: #F8FAFC;
-  --color-text-secondary: #94A3B8;
-  --color-text-muted: #64748B;
-
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-secondary: var(--bg-secondary);
+  --color-border-default: var(--border-default);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
   --color-brand-emerald: #10B981;
-  --color-brand-muted-emerald: #064E3B;
-  --color-focus-amber: #F59E0B;
-  --color-urgency-red: #EF4444;
-  --color-study-indigo: #6366F1;
+  --color-brand-blue: var(--accent-blue);
 
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  --radius-card: 12px;
-  --radius-modal: 16px;
-  --radius-button: 8px;
-  --radius-badge: 6px;
 }
 
 @layer base {
   :root {
-    --canvas: #080B11;
-    --surface-subtle: #0E121A;
-    --surface-card: #131823;
-    --surface-elevated: #1A2130;
-    --surface-hover: #222B3D;
+    --bg-canvas: #F5F5F7;
+    --bg-surface: #FFFFFF;
+    --bg-secondary: #F0F0F2;
+    --bg-elevated: #FFFFFF;
+    --bg-hover: #E8E8ED;
 
-    --border-subtle: rgba(255, 255, 255, 0.05);
-    --border-default: rgba(255, 255, 255, 0.08);
-    --border-active: rgba(255, 255, 255, 0.16);
+    --text-primary: #1D1D1F;
+    --text-secondary: #6E6E73;
+    --text-muted: #8E8E93;
 
-    --text-primary: #F8FAFC;
-    --text-secondary: #94A3B8;
-    --text-muted: #64748B;
+    --border-default: #E5E5EA;
+    --border-subtle: rgba(29, 29, 31, 0.08);
+    --border-active: rgba(29, 29, 31, 0.18);
 
-    --brand-emerald: #10B981;
-    --brand-muted-emerald: #064E3B;
-    --focus-amber: #F59E0B;
-    --urgency-red: #EF4444;
-    --study-indigo: #6366F1;
+    --accent-emerald: #059669;
+    --accent-emerald-solid: #10B981;
+    --accent-emerald-soft: rgba(16, 185, 129, 0.12);
+    --accent-blue: #007AFF;
+    --accent-blue-soft: rgba(0, 122, 255, 0.10);
+    --accent-amber: #D97706;
+    --accent-amber-soft: rgba(217, 119, 6, 0.12);
+    --accent-rose: #E11D48;
+    --accent-rose-soft: rgba(225, 29, 72, 0.10);
 
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.03);
+    --shadow-modal: 0 24px 48px rgba(0, 0, 0, 0.14);
+
+    --chart-grid: #E5E5EA;
+    --chart-axis: #6E6E73;
+    --chart-tooltip-bg: #FFFFFF;
+    --chart-tooltip-border: #E5E5EA;
+
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  .dark {
+    --bg-canvas: #111113;
+    --bg-surface: #1C1C1E;
+    --bg-secondary: #2C2C2E;
+    --bg-elevated: #2C2C2E;
+    --bg-hover: #3A3A3C;
+
+    --text-primary: #F5F5F7;
+    --text-secondary: #A1A1A6;
+    --text-muted: #8E8E93;
+
+    --border-default: #38383A;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-active: rgba(255, 255, 255, 0.18);
+
+    --accent-emerald: #10B981;
+    --accent-emerald-solid: #10B981;
+    --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+    --accent-blue: #0A84FF;
+    --accent-blue-soft: rgba(10, 132, 255, 0.15);
+    --accent-amber: #F59E0B;
+    --accent-amber-soft: rgba(245, 158, 11, 0.14);
+    --accent-rose: #FB7185;
+    --accent-rose-soft: rgba(251, 113, 133, 0.14);
+
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+
+    --chart-grid: #2C2C2E;
+    --chart-axis: #A1A1A6;
+    --chart-tooltip-bg: #1C1C1E;
+    --chart-tooltip-border: #38383A;
+
     color-scheme: dark;
+  }
+
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #080B11;
-    color: #F8FAFC;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  ::selection {
+    background-color: var(--accent-emerald-solid);
+    color: #FFFFFF;
   }
 }
 
-/* Custom Utilities for Academic SaaS Polish */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom Dark Scrollbar */
+/* Refined Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -83,10 +126,19 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(128, 128, 136, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(128, 128, 136, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

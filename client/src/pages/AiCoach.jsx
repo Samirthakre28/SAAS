@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Bot,
   Send,
@@ -7,73 +8,22 @@ import {
   CheckCircle2,
   Clock,
   Target,
-  Lightbulb,
-  Check,
-  Calendar,
   ShieldCheck,
   RotateCcw,
-  Brain
+  AlertCircle,
+  Loader2,
+  Crown
 } from 'lucide-react'
 import { Card } from '../components/ui/Card.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
-import { mockAiCoach, mockProductivityScore, mockFocusSummary } from '../data/mockData.js'
+import { aiApi, getApiErrorMessage } from '../services/api.js'
 
-// Deterministic response generator based on query keywords
-const getCoachResponse = (text) => {
-  const lower = text.toLowerCase()
-
-  if (lower.includes('consist') || lower.includes('habit') || lower.includes('streak')) {
-    return {
-      category: 'Habit Consistency',
-      text: "Based on your 14/16 habit completion record, here is a 3-part blueprint to fortify your consistency:\n\n1. **Habit Stacking**: Anchor your lagging Hydration habit (currently 73%) directly to your morning LeetCode session—drink 500ml before starting the first problem.\n2. **Protect the Anchor**: Your 14-day algorithm streak is your strongest psychological anchor. Keep it non-negotiable before 9:00 AM.\n3. **Never Miss Twice Rule**: If you miss an afternoon workout due to lectures, do a 15-minute mobility stretch before bed to preserve the behavioral pattern."
-    }
-  }
-
-  if (lower.includes('plan') || lower.includes('tomorrow') || lower.includes('schedule') || lower.includes('routine')) {
-    return {
-      category: 'Daily Planning',
-      text: "Here is an optimized daily plan for tomorrow tailored to combat your observed 3:00 PM–6:00 PM energy drop:\n\n• **08:00 AM – 09:00 AM**: Morning LeetCode / DSA Practice (Unbroken streak focus)\n• **09:30 AM – 01:00 PM**: Academic Lectures & Classes\n• **01:30 PM – 02:45 PM**: OS Assignment 3 (High-priority study block, scheduled right after lunch before fatigue hits)\n• **03:30 PM – 04:30 PM**: Low-friction administrative tasks (lab report formatting)\n• **06:00 PM – 07:15 PM**: Evening Gym Session\n• **09:00 PM – 09:30 PM**: Daily Review & Task prep for the next day"
-    }
-  }
-
-  if (lower.includes('focus') || lower.includes('pomodoro') || lower.includes('session') || lower.includes('deep work')) {
-    return {
-      category: 'Focus Optimization',
-      text: "Your telemetry shows 1,225 minutes of focus time this week (~20.4 hours), but longer unstructured blocks suffered a high drop-off rate. Here is how to structure them:\n\n• **25m Focus / 5m Break (Pomodoro)**: Ideal for dense conceptual tasks like OS Virtual Memory and algorithm problem solving.\n• **50m Focus / 10m Break**: Best for uninterrupted coding sprints and report writing.\n• **Active Rest Rule**: During breaks, step away from screens entirely. Physical displacement prevents cognitive residue from leaking into your next block."
-    }
-  }
-
-  if (lower.includes('score') || lower.includes('formula') || lower.includes('84') || lower.includes('metric')) {
-    return {
-      category: 'Productivity Analysis',
-      text: "Your overall Productivity Score of 84% is calculated using the weighted formula: 0.50H + 0.30T + 0.20F.\n\n• **Habits (88%)**: Yields 44.0 points (14 of 16 targets achieved).\n• **Tasks (80%)**: Yields 24.0 points (8 of 10 tasks completed).\n• **Focus (80%)**: Yields 16.0 points (~20.4h logged against a 24.5h benchmark).\n\nTo cross the **90% Honor Roll threshold**, completing the 2 deferred afternoon tasks and logging one additional 25m focus block will immediately bring your score to 91%."
-    }
-  }
-
-  return {
-    category: 'General Coaching',
-    text: "I've reviewed your sample telemetry for Term Week 10. You're maintaining an impressive 84% productivity score and a 14-day morning coding streak! However, your afternoon deep work blocks (3 PM–6 PM) show a 40% task postponement rate.\n\nTry asking me:\n• 'How can I improve my consistency?'\n• 'Help me plan tomorrow.'\n• 'How should I divide my focus sessions?'\n• 'Why is my productivity score 84%?'"
-  }
-}
-
-// Initial seed messages
-const INITIAL_MESSAGES = [
-  {
-    id: 'msg_init_01',
-    sender: 'coach',
-    category: 'Weekly Briefing',
-    text: "Hello Alex! I am your simulated Student OS Academic Performance Coach. I've reviewed your sample telemetry for Term Week 10 (Nov 02 – Nov 08, 2026). You're maintaining an 84% productivity score with flawless morning momentum, but afternoon focus blocks need structured adjustments. How can I help you optimize your week?",
-    time: '10:00 AM'
-  }
-]
-
-// Suggested prompt chips
 const SUGGESTED_PROMPTS = [
-  'How can I improve my consistency?',
-  'Help me plan tomorrow.',
-  'How should I divide my focus sessions?',
-  'Why is my productivity score 84%?'
+  'How can I improve my habit consistency this week?',
+  'Help me plan my study priorities for tomorrow.',
+  'How should I structure my focus sessions?',
+  'What is holding back my productivity score?'
 ]
 
 const formatCurrentTime = () => {
@@ -81,60 +31,104 @@ const formatCurrentTime = () => {
 }
 
 export const AiCoach = () => {
-  const [messages, setMessages] = useState(INITIAL_MESSAGES)
-  const [inputText, setInputText] = useState('')
-  const [isTyping, setIsTyping] = useState(false)
-  const [acceptedSuggestions, setAcceptedSuggestions] = useState([])
-  const [dismissedSuggestions, setDismissedSuggestions] = useState([])
-  const messagesEndRef = useRef(null)
-  const idCounterRef = useRef(2)
+  const [coachState, setCoachState] = useState(null)
+  const [loadingContext, setLoadingContext] = useState(true)
+  const [contextError, setContextError] = useState('')
 
-  // Scroll to bottom on new messages or typing state change
+  const [messages, setMessages] = useState([])
+  const [inputText, setInputText] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const [chatError, setChatError] = useState('')
+  const messagesEndRef = useRef(null)
+  const idCounterRef = useRef(1)
+
+  useEffect(() => {
+    let cancelled = false
+    aiApi
+      .getCoachContext()
+      .then((res) => {
+        if (cancelled) return
+        const payload = res.data?.data || null
+        setCoachState(payload)
+        setContextError('')
+        if (payload?.context) {
+          const c = payload.context
+          setMessages([
+            {
+              id: 'msg_init_01',
+              sender: 'coach',
+              category: 'Weekly Briefing',
+              text: `Hi ${c.firstName}! Your current Productivity Score today is ${c.todayScore}% (${c.habitsCompletedWeek} habit check-ins, ${c.tasksCompletedWeek} completed tasks, and ${c.focusMinutesWeek} focus minutes this week). Ask me anything about your routines, focus blocks, or daily planning.`,
+              time: formatCurrentTime()
+            }
+          ])
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setContextError(getApiErrorMessage(err, 'Failed to load AI Coach context.'))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingContext(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isTyping])
+  }, [messages, isSending])
 
-  const sendUserMessage = (textToSend) => {
+  const sendUserMessage = async (textToSend) => {
     const trimmed = textToSend.trim()
-    if (!trimmed || isTyping) return
-
-    const currentId = `msg_usr_${idCounterRef.current++}`
-    const timeStr = formatCurrentTime()
+    if (!trimmed || isSending) return
 
     const userMsg = {
-      id: currentId,
+      id: `msg_usr_${idCounterRef.current++}`,
       sender: 'user',
       text: trimmed,
-      time: timeStr
+      time: formatCurrentTime()
     }
 
     setMessages((prev) => [...prev, userMsg])
     setInputText('')
-    setIsTyping(true)
+    setChatError('')
+    setIsSending(true)
 
-    // Simulate brief local deliberation (no fake network calls, pure local state)
-    setTimeout(() => {
-      const response = getCoachResponse(trimmed)
-      const botId = `msg_bot_${idCounterRef.current++}`
-      const botTime = formatCurrentTime()
-
+    try {
+      const res = await aiApi.chatWithCoach(trimmed)
+      const data = res.data?.data
+      if (data?.quota) {
+        setCoachState((prev) => (prev ? { ...prev, quota: { ...prev.quota, ...data.quota } } : prev))
+      }
       setMessages((prev) => [
         ...prev,
         {
-          id: botId,
+          id: `msg_bot_${idCounterRef.current++}`,
           sender: 'coach',
-          category: response.category,
-          text: response.text,
-          time: botTime
+          category: `${data?.provider || 'AI'} • ${data?.model || 'Coach'}`,
+          text: data?.reply || 'No response received.',
+          time: formatCurrentTime()
         }
       ])
-      setIsTyping(false)
-    }, 500)
-  }
-
-  const handleFormSubmit = (e) => {
-    e.preventDefault()
-    sendUserMessage(inputText)
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to reach AI Coach.')
+      setChatError(msg)
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg_err_${idCounterRef.current++}`,
+          sender: 'error',
+          category: 'Provider Notice',
+          text: msg,
+          time: formatCurrentTime()
+        }
+      ])
+    } finally {
+      setIsSending(false)
+    }
   }
 
   const handleKeyDown = (e) => {
@@ -144,372 +138,182 @@ export const AiCoach = () => {
     }
   }
 
-  const handlePromptClick = (prompt) => {
-    sendUserMessage(prompt)
-  }
-
-  const handleApplySuggestion = (id) => {
-    if (!acceptedSuggestions.includes(id)) {
-      setAcceptedSuggestions((prev) => [...prev, id])
-    }
-  }
-
-  const handleDismissSuggestion = (id) => {
-    if (!dismissedSuggestions.includes(id)) {
-      setDismissedSuggestions((prev) => [...prev, id])
-    }
-  }
-
   const handleResetChat = () => {
-    setMessages(INITIAL_MESSAGES)
-    setInputText('')
-    setIsTyping(false)
+    const c = coachState?.context
+    setChatError('')
+    setMessages(
+      c
+        ? [
+            {
+              id: `msg_reset_${idCounterRef.current++}`,
+              sender: 'coach',
+              category: 'Weekly Briefing',
+              text: `Fresh session started. Your current Productivity Score today is ${c.todayScore}% with ${c.focusMinutesWeek} focus minutes logged this week.`,
+              time: formatCurrentTime()
+            }
+          ]
+        : []
+    )
+  }
+
+  const ctx = coachState?.context
+  const quota = coachState?.quota
+  const provider = coachState?.provider
+
+  if (loadingContext) {
+    return (
+      <div className="py-20 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+        <p className="text-sm font-medium">Loading your productivity context & AI quota...</p>
+      </div>
+    )
   }
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-10 animate-in fade-in duration-150">
-      {/* =========================================================================
-          1. PAGE HEADER
-      ========================================================================= */}
+    <div className="space-y-6 pb-12 animate-in fade-in duration-150">
+      {contextError && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-xs text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+          <span>{contextError}</span>
+        </div>
+      )}
+
+      {/* 1. Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <Badge variant="purple" size="sm">
-              <Sparkles className="w-3 h-3 text-purple-400" />
-              Simulated Demo
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <Badge variant={quota?.isPremium ? 'emerald' : 'default'} size="sm">
+              {quota?.isPremium ? 'Premium AI Access' : 'Free Plan Quota'}
             </Badge>
-            <Badge variant="default" size="sm">
-              Sample Student Metrics
-            </Badge>
-            <span className="text-[11px] text-slate-500 font-medium">
-              Term Week 10
-            </span>
+            {quota && (
+              <span className="text-xs text-[var(--text-secondary)]">
+                {quota.used} / {quota.limit} monthly requests used ({quota.periodKey})
+              </span>
+            )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            AI Coach
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight flex items-center gap-2.5">
+            <Bot className="w-7 h-7 text-emerald-400" />
+            <span>AI Productivity Coach</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
-            Review your weekly execution patterns, diagnose afternoon productivity drop-offs, and simulate personalized academic coaching actions.
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+            Personalized guidance grounded in your real Student OS habit, task, and focus summaries.
           </p>
         </div>
 
-        {/* Engine status indicator */}
-        <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-xs self-start sm:self-auto shrink-0 shadow-sm">
-          <div className="flex items-center gap-2 text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-semibold text-slate-200">Local Rule Engine</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Privacy: <span className="text-emerald-400 font-semibold">100% On-Device</span>
-          </p>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {!quota?.isPremium && (
+            <Link to="/settings?tab=session">
+              <Button variant="primary" size="xs" icon={Crown}>
+                Upgrade (₹99+)
+              </Button>
+            </Link>
+          )}
+          <Button variant="outline" size="xs" icon={RotateCcw} onClick={handleResetChat}>
+            Reset Chat
+          </Button>
         </div>
       </div>
 
-      {/* =========================================================================
-          2. WEEKLY PERFORMANCE OVERVIEW
-      ========================================================================= */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-400 gap-2">
-          <div className="flex items-center gap-2 font-medium">
-            <Calendar className="w-4 h-4 text-emerald-400" />
-            <span className="text-white font-semibold">Weekly Telemetry Overview:</span>
-            <span>Nov 02 – Nov 08, 2026 • Term Week 10</span>
+      {/* Provider Status Banner if API key missing */}
+      {provider && !provider.configured && (
+        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs text-amber-200">
+          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-amber-300">AI Provider Credentials Not Configured</p>
+            <p className="text-amber-200/80 mt-0.5">
+              Your live productivity metrics and monthly quota tracking are active, but live AI chat responses require configuring <code className="px-1 py-0.5 rounded bg-[var(--bg-surface)] text-amber-300">AI_API_KEY</code> on the server.
+            </p>
           </div>
-          <span className="text-[11px] text-slate-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 self-start sm:self-auto">
-            Derived from verified sample logs
-          </span>
         </div>
+      )}
 
+      {/* 2. Live Weekly Performance Summary */}
+      {ctx && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {/* Productivity Score */}
-          <Card className="p-4 bg-slate-900/70 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium uppercase tracking-wider">Productivity</span>
+          <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
+              <span>Today Score</span>
               <TrendingUp className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-white">
-                {mockProductivityScore.overall}%
-              </span>
-              <Badge variant="emerald" size="sm">+4% vs W09</Badge>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-2">
-              Formula: <span className="text-slate-300 font-mono">0.50H + 0.30T + 0.20F</span>
-            </p>
+            <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.todayScore}%</p>
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">0.50H + 0.30T + 0.20F</p>
           </Card>
 
-          {/* Habits Completed */}
-          <Card className="p-4 bg-slate-900/70 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium uppercase tracking-wider">Habits</span>
+          <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
+              <span>Weekly Habits</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-400">
-                {mockProductivityScore.components.habitConsistency.completed} / {mockProductivityScore.components.habitConsistency.eligible}
-              </span>
-              <span className="text-xs text-slate-400 font-medium">88%</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-2">
-              Morning coding streak: <span className="text-slate-300 font-medium">14 days</span>
-            </p>
+            <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.habitsCompletedWeek}</p>
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{ctx.activeHabitsCount} active routines</p>
           </Card>
 
-          {/* Tasks Completed */}
-          <Card className="p-4 bg-slate-900/70 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium uppercase tracking-wider">Tasks</span>
-              <Target className="w-4 h-4 text-amber-400" />
+          <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
+              <span>Weekly Tasks</span>
+              <Target className="w-4 h-4 text-blue-400" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-amber-400">
-                {mockProductivityScore.components.taskCompletion.completed} / {mockProductivityScore.components.taskCompletion.eligible}
-              </span>
-              <span className="text-xs text-slate-400 font-medium">80%</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-2">
-              Deferred: <span className="text-amber-400 font-medium">2 afternoon tasks</span>
-            </p>
+            <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.tasksCompletedWeek}</p>
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{ctx.tasksPendingWeek} pending this week</p>
           </Card>
 
-          {/* Focus Time */}
-          <Card className="p-4 bg-slate-900/70 border-slate-800 hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium uppercase tracking-wider">Focus Time</span>
-              <Clock className="w-4 h-4 text-blue-400" />
+          <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
+              <span>Weekly Focus</span>
+              <Clock className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-blue-400">
-                20.4h
-              </span>
-              <span className="text-xs text-slate-400 font-medium">1,225m</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-2">
-              Today: <span className="text-slate-300 font-medium">{mockFocusSummary.todayMinutes}m / {mockFocusSummary.targetMinutes}m target</span>
-            </p>
+            <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.focusMinutesWeek}m</p>
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Level {ctx.level} • {ctx.totalXp} XP</p>
           </Card>
         </div>
-      </div>
+      )}
 
-      {/* =========================================================================
-          3. WEEKLY AI REVIEW (SYNTHESIS & EVIDENCE)
-      ========================================================================= */}
-      <Card className="p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-slate-900 to-purple-950/20 border-purple-500/20 shadow-lg">
-        <div className="flex flex-col sm:flex-row items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-purple-500/20">
-            <Bot className="w-6 h-6" />
+      {/* 3. Main Chat Interface */}
+      <Card className="p-0 overflow-hidden bg-[var(--bg-surface)] border-[var(--border-default)] flex flex-col">
+        <div className="px-5 py-3.5 border-b border-[var(--border-default)] flex items-center justify-between bg-[var(--bg-secondary)]">
+          <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
+            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <span>Coach Conversation</span>
           </div>
-
-          <div className="flex-1 w-full">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div>
-                <h3 className="font-bold text-white text-base sm:text-lg">Weekly Coach Synthesis</h3>
-                <p className="text-[11px] text-purple-300 font-medium">
-                  Grounded in Week 10 sample telemetry • Non-destructive simulation
-                </p>
-              </div>
-              <Badge variant="purple" size="sm">Week 10 Audit</Badge>
-            </div>
-
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mt-2">
-              {mockAiCoach.weeklySummary}
-            </p>
-
-            {/* Observations & Grounded Insights */}
-            <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Positive Observation */}
-              <div className="p-3.5 rounded-xl bg-slate-950/70 border border-emerald-500/20">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <Badge variant="emerald" size="sm">Positive Observation</Badge>
-                </div>
-                <h4 className="text-xs font-bold text-white mb-1">Morning Consistency Anchor</h4>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Your 14-day unbroken streak in Morning LeetCode / DSA confirms that conceptual learning is most resilient before 09:00 AM.
-                </p>
-              </div>
-
-              {/* Area for Improvement */}
-              <div className="p-3.5 rounded-xl bg-slate-950/70 border border-amber-500/20">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <Badge variant="amber" size="sm">Area for Improvement</Badge>
-                </div>
-                <h4 className="text-xs font-bold text-white mb-1">Afternoon Energy Dip</h4>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Weekdays between 3:00 PM and 6:00 PM show a 40% task postponement rate, where large unstructured study blocks are frequently delayed.
-                </p>
-              </div>
-            </div>
-
-            {/* Grounding Evidence Callout */}
-            <div className="mt-4 p-3.5 rounded-xl bg-slate-950/50 border border-slate-800 text-xs text-slate-400 flex items-start gap-3">
-              <Brain className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold text-slate-200">Supporting Ground Truth Evidence: </span>
-                <span>
-                  Directly backed by your 14/16 habit completion and 8/10 task completion rate. Both uncompleted tasks had scheduled deadlines in the 18:00–23:59 evening window.
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* =========================================================================
-          ACTIONABLE SUGGESTIONS
-      ========================================================================= */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-              Recommended Adjustments
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Simulated interventions designed to recover afternoon task completion
-            </p>
-          </div>
-          <span className="text-xs text-slate-400">
-            {acceptedSuggestions.length} applied
-          </span>
+          {quota && (
+            <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+              Remaining this month: <strong className="text-emerald-400">{quota.remaining}</strong>
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {mockAiCoach.actionableSuggestions
-            .filter((sug) => !dismissedSuggestions.includes(sug.id))
-            .map((sug) => {
-              const isApplied = acceptedSuggestions.includes(sug.id)
-              return (
-                <Card key={sug.id} className="p-5 flex flex-col justify-between bg-slate-900/80 border-slate-800">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <Badge variant="emerald" size="sm">
-                        {sug.impact}
-                      </Badge>
-                      <Lightbulb className="w-4 h-4 text-amber-400" />
-                    </div>
-                    <h4 className="font-bold text-white text-sm mb-1">{sug.title}</h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">{sug.rationale}</p>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
-                    {isApplied ? (
-                      <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                        <Check className="w-4 h-4" />
-                        Applied to Mock Schedule
-                      </span>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleDismissSuggestion(sug.id)}
-                          className="text-xs text-slate-400 hover:text-slate-300 transition-colors"
-                        >
-                          Dismiss
-                        </button>
-                        <Button
-                          variant="primary"
-                          size="xs"
-                          onClick={() => handleApplySuggestion(sug.id)}
-                        >
-                          Apply to Routine
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </Card>
-              )
-            })}
-        </div>
-      </div>
-
-      {/* =========================================================================
-          4. COACH CHAT INTERFACE
-      ========================================================================= */}
-      <Card className="p-0 overflow-hidden flex flex-col h-[520px] bg-slate-900 border-slate-800 shadow-xl">
-        {/* Chat Header */}
-        <div className="px-5 py-3.5 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-purple-600 flex items-center justify-center text-white shrink-0">
-              <Bot className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-white">Ask AI Coach</span>
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              </div>
-              <p className="text-[11px] text-slate-400">
-                Deterministic rule engine • Grounded in sample metrics
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleResetChat}
-            className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-300 transition-colors px-2 py-1 rounded-lg hover:bg-slate-800"
-            title="Reset chat conversation"
-          >
-            <RotateCcw className="w-3 h-3" />
-            Reset
-          </button>
-        </div>
-
-        {/* Suggested Prompt Chips */}
-        <div className="px-5 py-2.5 bg-slate-950/50 border-b border-slate-800/80 flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <span className="text-[11px] font-semibold text-slate-400 shrink-0 uppercase tracking-wider">
-            Quick Prompts:
-          </span>
-          {SUGGESTED_PROMPTS.map((prompt, idx) => (
-            <button
-              key={idx}
-              type="button"
-              disabled={isTyping}
-              onClick={() => handlePromptClick(prompt)}
-              className="text-[11px] font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700/80 border border-slate-700/60 px-2.5 py-1 rounded-lg shrink-0 transition-colors disabled:opacity-50"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-
-        {/* Message Thread */}
-        <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-slate-950/30">
+        {/* Messages Feed */}
+        <div className="p-5 space-y-4 max-h-[420px] overflow-y-auto">
           {messages.map((msg) => {
             const isUser = msg.sender === 'user'
+            const isErr = msg.sender === 'error'
             return (
               <div
                 key={msg.id}
-                className={`flex items-start gap-3 ${isUser ? 'flex-row-reverse' : ''}`}
+                className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
               >
-                {/* Avatar */}
                 <div
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold ${
+                  className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                     isUser
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'bg-purple-600 text-white'
+                      ? 'bg-emerald-500 text-slate-950 font-medium'
+                      : isErr
+                      ? 'bg-rose-500/10 border border-rose-500/30 text-rose-200'
+                      : 'bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)]'
                   }`}
                 >
-                  {isUser ? 'You' : <Bot className="w-4 h-4" />}
-                </div>
-
-                {/* Message Bubble */}
-                <div className={`max-w-[85%] sm:max-w-lg ${isUser ? 'items-end' : 'items-start'}`}>
-                  {msg.category && !isUser && (
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-purple-400 mb-1 ml-1">
+                  {!isUser && msg.category && (
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${
+                        isErr ? 'text-rose-400' : 'text-emerald-400'
+                      }`}
+                    >
                       {msg.category}
                     </span>
                   )}
-                  <div
-                    className={`p-3.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap break-words ${
-                      isUser
-                        ? 'bg-emerald-500 text-slate-950 font-medium rounded-tr-none shadow-md shadow-emerald-500/10'
-                        : 'bg-slate-900 text-slate-200 border border-slate-800 rounded-tl-none shadow-sm'
-                    }`}
-                  >
-                    {msg.text}
-                  </div>
+                  <p className="whitespace-pre-wrap">{msg.text}</p>
                   <span
-                    className={`block text-[10px] mt-1 px-1 ${
-                      isUser ? 'text-right text-slate-400' : 'text-slate-400'
+                    className={`text-[10px] block mt-1.5 ${
+                      isUser ? 'text-slate-900/70 text-right' : 'text-[var(--text-muted)]'
                     }`}
                   >
                     {msg.time}
@@ -519,68 +323,65 @@ export const AiCoach = () => {
             )
           })}
 
-          {/* Typing State Indicator */}
-          {isTyping && (
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-purple-600 flex items-center justify-center text-white shrink-0">
-                <Bot className="w-4 h-4" />
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl rounded-tl-none p-3.5 text-xs text-slate-400 flex items-center gap-1.5">
-                <span className="text-[11px] font-medium mr-1 text-purple-300">Coach is analyzing</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style={{ animationDelay: '150ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+          {isSending && (
+            <div className="flex justify-start">
+              <div className="rounded-2xl px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                <span>Analyzing your productivity context...</span>
               </div>
             </div>
           )}
-
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Chat Input Bar */}
-        <form
-          onSubmit={handleFormSubmit}
-          className="p-3 sm:p-4 border-t border-slate-800 bg-slate-900/80 flex items-center gap-2"
-        >
-          <div className="relative flex-1">
+        {/* Suggested Prompts */}
+        <div className="px-5 py-3 border-t border-[var(--border-default)] bg-[var(--bg-secondary)] flex items-center gap-2 overflow-x-auto scrollbar-none">
+          {SUGGESTED_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={isSending}
+              onClick={() => sendUserMessage(prompt)}
+              className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-emerald-500/50 text-xs text-[var(--text-primary)] hover:text-[var(--text-primary)] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        {/* Chat Input */}
+        <div className="p-4 border-t border-[var(--border-default)] bg-[var(--bg-secondary)]">
+          {chatError && (
+            <p className="text-xs text-rose-400 mb-2">{chatError}</p>
+          )}
+          <div className="flex items-end gap-2.5">
             <textarea
-              rows={1}
+              rows={2}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
-              disabled={isTyping}
-              placeholder="Ask about your study schedule, consistency, or focus blocks... (Enter to send, Shift+Enter for newline)"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500/40 resize-none max-h-24 disabled:opacity-50"
+              placeholder="Ask about your habits, focus sessions, or tomorrow's plan... (Enter to send)"
+              className="flex-1 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 resize-none"
             />
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Send}
+              disabled={!inputText.trim() || isSending}
+              onClick={() => sendUserMessage(inputText)}
+              className="shrink-0 h-10"
+            >
+              Send
+            </Button>
           </div>
-
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
-            disabled={!inputText.trim() || isTyping}
-            icon={Send}
-            className="shrink-0"
-          >
-            Send
-          </Button>
-        </form>
+        </div>
       </Card>
 
-      {/* =========================================================================
-          5. PRIVACY & LIMITATIONS ASSURANCE NOTICE
-      ========================================================================= */}
-      <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80 text-xs text-slate-400 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-300 shrink-0">
-          <ShieldCheck className="w-5 h-5 text-emerald-400" />
-        </div>
-        <div className="flex-1">
-          <h4 className="font-semibold text-slate-200 text-xs mb-0.5">
-            Privacy Assurance & Simulation Notice
-          </h4>
-          <p className="text-[11px] text-slate-400 leading-relaxed">
-            This AI Coach experience is an on-device frontend simulation powered by local rule-based response models and sample metrics. No external AI services (such as OpenAI GPT or Google Gemini) are connected, and no personal tasks, habits, or private notes are transmitted across the network.
-          </p>
+      {/* 4. Privacy & Data Boundary Notice */}
+      <div className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-start gap-3 text-xs text-[var(--text-secondary)]">
+        <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+        <div>
+          <strong className="text-[var(--text-primary)]">Privacy & Data Boundary:</strong> Only aggregated productivity metrics (completion counts, focus minutes, score, and level) are included in coach prompts. Passwords, authentication tokens, emails, and private notes are never sent to external AI providers.
         </div>
       </div>
     </div>

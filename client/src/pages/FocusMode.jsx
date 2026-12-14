@@ -353,10 +353,10 @@ export const FocusMode = () => {
             <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
               Pomodoro Engine
             </span>
-            <span className="text-xs text-slate-500">Server-Verified Sessions</span>
+            <span className="text-xs text-[var(--text-muted)]">Server-Verified Sessions</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Focus Mode</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">Focus Mode</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             Build deep-work consistency through persisted, distraction-free study sessions.
           </p>
         </div>
@@ -366,8 +366,8 @@ export const FocusMode = () => {
           onClick={() => setSoundEnabled(!soundEnabled)}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer self-start sm:self-auto ${
             soundEnabled
-              ? 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white'
-              : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400'
+              ? 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-primary)] hover:text-[var(--text-primary)]'
+              : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
           }`}
         >
           {soundEnabled ? (
@@ -377,7 +377,7 @@ export const FocusMode = () => {
             </>
           ) : (
             <>
-              <VolumeX className="w-4 h-4 text-slate-500" />
+              <VolumeX className="w-4 h-4 text-[var(--text-muted)]" />
               <span>Chime: Muted</span>
             </>
           )}
@@ -414,7 +414,7 @@ export const FocusMode = () => {
           <button
             type="button"
             onClick={() => setLastXpEarned(null)}
-            className="text-emerald-400 hover:text-white text-xs"
+            className="text-emerald-400 hover:text-[var(--text-primary)] text-xs"
           >
             Dismiss
           </button>
@@ -459,7 +459,7 @@ export const FocusMode = () => {
       <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex-1">
           <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
-            <span className="text-slate-300">Daily Study Target Completion</span>
+            <span className="text-[var(--text-primary)]">Daily Study Target Completion</span>
             <span className="text-emerald-400 font-bold font-mono tabular-nums">
               {stats.todayMinutes} / {stats.targetMinutes} mins
             </span>
@@ -487,10 +487,10 @@ export const FocusMode = () => {
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 isSelected
                   ? 'bg-emerald-500 text-slate-950'
-                  : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                  : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
               }`}
             >
-              <PresetIcon className={`w-3.5 h-3.5 ${isSelected ? 'text-slate-950' : 'text-slate-400'}`} />
+              <PresetIcon className={`w-3.5 h-3.5 ${isSelected ? 'text-slate-950' : 'text-[var(--text-secondary)]'}`} />
               <span>{displayLabel}</span>
             </button>
           )
@@ -502,7 +502,7 @@ export const FocusMode = () => {
             type="button"
             disabled={Boolean(activeSession)}
             onClick={() => handleStartBreak(brk)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Coffee className="w-3.5 h-3.5 text-amber-400" />
             <span>{brk.label}</span>
@@ -514,7 +514,7 @@ export const FocusMode = () => {
       <Card className="p-6 sm:p-10 text-center relative overflow-hidden">
         <div className="max-w-md mx-auto mb-6 space-y-3">
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
               Focus Block Objective
             </label>
             <input
@@ -522,7 +522,7 @@ export const FocusMode = () => {
               value={sessionLabel}
               onChange={(e) => setSessionLabel(e.target.value)}
               placeholder="e.g. Chapter 4 Virtual Memory proofs..."
-              className="w-full text-center bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full text-center bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
             />
           </div>
 
@@ -531,7 +531,7 @@ export const FocusMode = () => {
               <select
                 value={selectedTaskId}
                 onChange={(e) => setSelectedTaskId(e.target.value)}
-                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
               >
                 <option value="">Optional: Link a pending planner task</option>
                 {pendingTasks.map((t) => (
@@ -575,7 +575,7 @@ export const FocusMode = () => {
               {isBreakMode ? 'Rest Break' : activeSession ? 'Persisted Session' : selectedPreset.label}
             </span>
 
-            <span className="font-mono tabular-nums text-5xl sm:text-6xl font-black text-white tracking-tight">
+            <span className="font-mono tabular-nums text-5xl sm:text-6xl font-black text-[var(--text-primary)] tracking-tight">
               {formatTime(timeLeft)}
             </span>
 
@@ -589,7 +589,7 @@ export const FocusMode = () => {
                     : 'bg-slate-500'
                 }`}
               />
-              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+              <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
                 {isRunning
                   ? isBreakMode
                     ? 'On Break'
@@ -600,7 +600,7 @@ export const FocusMode = () => {
               </span>
             </div>
 
-            <span className="text-[11px] text-slate-500 font-medium mt-1 font-mono tabular-nums">
+            <span className="text-[11px] text-[var(--text-muted)] font-medium mt-1 font-mono tabular-nums">
               {progressPercentage}% elapsed ({Math.floor(elapsedSecondsDisplay / 60)}m done)
             </span>
           </div>
@@ -653,12 +653,12 @@ export const FocusMode = () => {
       {/* 6. Recent Focus Sessions */}
       <div className="space-y-3">
         <div>
-          <h2 className="text-base font-bold text-white tracking-tight">Recent Focus Sessions</h2>
-          <p className="text-xs text-slate-400">Persisted deep work blocks stored in MongoDB</p>
+          <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight">Recent Focus Sessions</h2>
+          <p className="text-xs text-[var(--text-secondary)]">Persisted deep work blocks stored in MongoDB</p>
         </div>
 
         {isLoading ? (
-          <div className="py-10 flex items-center justify-center gap-2 text-slate-400 text-xs">
+          <div className="py-10 flex items-center justify-center gap-2 text-[var(--text-secondary)] text-xs">
             <Loader2 className="w-5 h-5 animate-spin text-emerald-500" />
             <span>Loading session history...</span>
           </div>
@@ -674,9 +674,9 @@ export const FocusMode = () => {
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-white text-sm tracking-tight">{session.label}</h3>
-                    <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400 flex-wrap font-mono tabular-nums">
-                      <span className="capitalize text-slate-300 font-sans font-medium">
+                    <h3 className="font-semibold text-[var(--text-primary)] text-sm tracking-tight">{session.label}</h3>
+                    <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--text-secondary)] flex-wrap font-mono tabular-nums">
+                      <span className="capitalize text-[var(--text-primary)] font-sans font-medium">
                         {session.mode.replace('_', ' ')}
                       </span>
                       <span>•</span>
@@ -721,16 +721,16 @@ export const FocusMode = () => {
 
           <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center">
             <span className="text-xs uppercase font-extrabold tracking-wider text-emerald-400">Elapsed Time</span>
-            <div className="text-3xl font-black text-white mt-1 font-mono tabular-nums">
+            <div className="text-3xl font-black text-[var(--text-primary)] mt-1 font-mono tabular-nums">
               {Math.floor(elapsedSecondsDisplay / 60)}m {elapsedSecondsDisplay % 60}s
             </div>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs text-[var(--text-primary)] mt-1">
               XP is calculated and capped by the server upon saving.
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
               Session Objective / Subject
             </label>
             <input
@@ -738,11 +738,11 @@ export const FocusMode = () => {
               value={sessionLabel}
               onChange={(e) => setSessionLabel(e.target.value)}
               placeholder="e.g. LeetCode Trees & Graphs"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
             />
           </div>
 
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[var(--border-default)] flex items-center justify-end gap-3">
             <Button variant="danger" size="sm" disabled={isMutating} onClick={handleStopCancel}>
               Discard Session
             </Button>
@@ -762,7 +762,7 @@ export const FocusMode = () => {
       >
         <form onSubmit={handleSaveCustomDuration} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
               Duration (3 to 180 Minutes)
             </label>
             <input
@@ -771,7 +771,7 @@ export const FocusMode = () => {
               max="180"
               value={customMinutes}
               onChange={(e) => setCustomMinutes(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
             />
           </div>
 
@@ -784,7 +784,7 @@ export const FocusMode = () => {
                 className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                   Number(customMinutes) === mins
                     ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                 }`}
               >
                 {mins}m
@@ -792,7 +792,7 @@ export const FocusMode = () => {
             ))}
           </div>
 
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[var(--border-default)] flex items-center justify-end gap-3">
             <Button variant="ghost" size="sm" type="button" onClick={() => setIsCustomModalOpen(false)}>
               Cancel
             </Button>

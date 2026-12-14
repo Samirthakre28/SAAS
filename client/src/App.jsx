@@ -9,6 +9,7 @@ import { AppLayout } from './layouts/AppLayout'
 // Components
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import { ThemeProvider } from './context/ThemeContext'
 
 // Public & Auth Pages
 import { Landing } from './pages/Landing'
@@ -31,7 +32,8 @@ import { Settings } from './pages/Settings'
 
 export const App = () => {
   return (
-    <AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
       <BrowserRouter>
         <Routes>
           {/* Public Top-Level Landing */}
@@ -76,6 +78,7 @@ export const App = () => {
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </ThemeProvider>
   )
 }
 

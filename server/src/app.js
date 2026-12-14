@@ -9,21 +9,41 @@ import apiRouter from './routes/index.js'
 
 const app = express()
 
+// Trust first reverse proxy (Render / Vercel / Nginx) for accurate IP rate limiting & HTTPS cookies
+app.set('trust proxy', 1)
+
 // Security headers
 app.use(helmet())
 
-// Cross-Origin Resource Sharing
+// Cross-Origin Resource Sharing (supports comma-separated CLIENT_URL origins)
+const allowedOrigins = String(config.clientUrl || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean)
+
 app.use(
   cors({
-    origin: config.clientUrl,
+    origin: (origin, callback) => {
+      // Allow server-to-server / curl / health checks with no Origin header
+      if (!origin) return callback(null, true)
+      if (allowedOrigins.includes(origin)) return callback(null, true)
+      return callback(new Error(`CORS origin not allowed: ${origin}`), false)
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-razorpay-signature']
   })
 )
 
-// Request parsing
-app.use(express.json({ limit: '10mb' }))
+// Request parsing (preserve rawBody buffer for webhook HMAC signature verification)
+app.use(
+  express.json({
+    limit: '10mb',
+    verify: (req, res, buf) => {
+      req.rawBody = buf
+    }
+  })
+)
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 app.use(cookieParser())
 
