@@ -1,5 +1,5 @@
 /**
- * Student OS — Habit Schedule, Streak & Check-In Eligibility Utilities
+ * EUPRESIA — Habit Schedule, Streak & Check-In Eligibility Utilities
  *
  * Follows Habit.js weekday convention: 0 = Sunday through 6 = Saturday.
  * Implements no-guilt mechanics: unscheduled days, skipped logs, and paused

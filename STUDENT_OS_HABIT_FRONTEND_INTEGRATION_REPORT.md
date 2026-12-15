@@ -1,4 +1,4 @@
-# Student OS — Phase 3, Step 5: Habit Frontend Integration Report
+# EUPRESIA — Phase 3, Step 5: Habit Frontend Integration Report
 
 **Date:** December 12, 2026  
 **Scope:** Connect `Habits.jsx` and `api.js` to the live `/api/habits` backend, remove mock habit data and local-only business logic, and expose real `HabitLog` status, streaks, and weekly progress.

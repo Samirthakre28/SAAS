@@ -1,5 +1,5 @@
 /**
- * Student OS — MongoDB Transaction Capability Helper
+ * EUPRESIA — MongoDB Transaction Capability Helper
  *
  * Detects whether the connected MongoDB deployment supports multi-document
  * ACID transactions (replica set / mongos) vs standalone mongod.

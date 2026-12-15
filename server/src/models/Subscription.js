@@ -124,7 +124,7 @@ const subscriptionSchema = new mongoose.Schema(
   }
 )
 
-// Synchronize legacy fields with Student OS primary fields
+// Synchronize legacy fields with EUPRESIA primary fields
 subscriptionSchema.pre('validate', function () {
   if (this.planCode && !this.plan) this.plan = this.planCode
   if (this.plan && !this.planCode) this.planCode = this.plan

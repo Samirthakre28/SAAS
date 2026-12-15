@@ -1,5 +1,5 @@
 /**
- * Student OS — Phase 3 Step 1: Habit, HabitLog & XpLedger Model Verification
+ * EUPRESIA — Phase 3 Step 1: Habit, HabitLog & XpLedger Model Verification
  *
  * Tests schema validation rules synchronously AND verifies live MongoDB indexes
  * (duplicate HabitLog protection, XpLedger immutability & partial unique reversal index)

@@ -20,7 +20,7 @@ export const api = axios.create({
  */
 export const getApiErrorMessage = (
   error,
-  fallback = 'Something went wrong. Please try again.'
+  fallback = "Something didn't go as planned. Please try again."
 ) => {
   if (!error) return fallback
   const data = error.response?.data
@@ -33,7 +33,7 @@ export const getApiErrorMessage = (
     }
   }
   if (error.code === 'ERR_NETWORK') {
-    return 'Unable to reach the Student OS server. Please ensure the backend is running.'
+    return 'Unable to reach the EUPRESIA server. Please ensure the backend is running.'
   }
   if (typeof error.message === 'string' && error.message.trim()) {
     return error.message

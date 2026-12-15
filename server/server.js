@@ -7,7 +7,7 @@ const startServer = async () => {
   await connectDB()
 
   const server = app.listen(config.port, () => {
-    console.log(`🚀 Student OS server running in ${config.env} mode on port ${config.port}`)
+    console.log(`🚀 EUPRESIA server running in ${config.env} mode on port ${config.port}`)
     console.log(`📡 Health check available at: http://localhost:${config.port}/api/health`)
   })
 
@@ -27,7 +27,7 @@ const startServer = async () => {
     server.close(async () => {
       await disconnectDB()
       clearTimeout(forceTimer)
-      console.log('✅ Student OS server closed.')
+      console.log('✅ EUPRESIA server closed.')
       process.exit(0)
     })
   }

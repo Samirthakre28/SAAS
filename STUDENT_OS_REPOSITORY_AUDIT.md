@@ -1,8 +1,8 @@
-# Student OS — Repository Audit & Implementation Plan
+# EUPRESIA — Repository Audit & Implementation Plan
 
 > **Auditor:** Senior Software Architect + SaaS Technical Lead  
 > **Date:** 2026-11-06  
-> **Context:** Transforming initial "HabitFlow" codebase into **Student OS** (V1.0 PRD: *Plan. Execute. Track. Compete. Improve.*)  
+> **Context:** Transforming initial "HabitFlow" codebase into **EUPRESIA** (V1.0 PRD: *Plan. Execute. Track. Compete. Improve.*)  
 > **Target Audience:** Solo Developer / Founder
 
 ---
@@ -77,13 +77,13 @@ We can reuse substantial portions of the existing code without rewriting from sc
 
 ---
 
-## 4. Missing Functionality (Gap Analysis against Student OS PRD)
+## 4. Missing Functionality (Gap Analysis against EUPRESIA PRD)
 
-The PRD defines Student OS around **four foundational execution pillars**: Habits, Daily Tasks, Focus Mode, and Gamified Analytics. HabitFlow only accounted for Habits and basic Goals.
+The PRD defines EUPRESIA around **four foundational execution pillars**: Habits, Daily Tasks, Focus Mode, and Gamified Analytics. HabitFlow only accounted for Habits and basic Goals.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│                        STUDENT OS ARCHITECTURE                         │
+│                        EUPRESIA ARCHITECTURE                         │
 ├─────────────────────┬────────────────────┬─────────────────────────────┤
 │  1. EXECUTION LOOP  │  2. MEASUREMENT    │  3. MOTIVATION & SOCIAL     │
 ├─────────────────────┼────────────────────┼─────────────────────────────┤
@@ -152,13 +152,13 @@ The PRD defines Student OS around **four foundational execution pillars**: Habit
    - `HabitLog.js` currently converts dates to UTC midnight (`Date.UTC(...)`). If an Indian user (UTC+5:30) completes a habit at 1:00 AM on Nov 7, UTC midnight is Nov 7, but for someone in California (UTC-8) completing at 11:00 PM on Nov 6, UTC midnight is Nov 7. This creates date shifts.
    - **Resolution:** Store `localDate` explicitly as an ISO date string (`YYYY-MM-DD`) along with `timezone`.
 4. **Subscription Plans & Durations:**
-   - `Subscription.js` defaults to `durationMonths: 6`, `price: 99`.# STUDENT OS — TASK 2N: ONBOARDING UI FINALIZATION
+   - `Subscription.js` defaults to `durationMonths: 6`, `price: 99`.# EUPRESIA — TASK 2N: ONBOARDING UI FINALIZATION
 
-You are working inside the existing Student OS repository at `E:\SAAS`.
+You are working inside the existing EUPRESIA repository at `E:\SAAS`.
 
 ## OBJECTIVE
 
-Finalize the existing Onboarding page into a polished, welcoming first-time setup experience for Student OS.
+Finalize the existing Onboarding page into a polished, welcoming first-time setup experience for EUPRESIA.
 
 The onboarding flow should introduce the product and collect basic student preferences using local React state only.
 
@@ -167,7 +167,7 @@ This is a frontend UI task. Do not implement backend persistence or real account
 ## STRICT RULES
 
 1. First inspect `Onboarding.jsx`, current routing, AuthContext, mock data, shared components, and existing Profile/Settings pages.
-2. Preserve Student OS branding, dark theme, emerald accent, typography, and spacing.
+2. Preserve EUPRESIA branding, dark theme, emerald accent, typography, and spacing.
 3. Do not redesign unrelated pages.
 4. Do not modify backend, database, API routes, or environment variables.
 5. Do not install packages.
@@ -181,7 +181,7 @@ This is a frontend UI task. Do not implement backend persistence or real account
 Create a multi-step flow with a clear progress indicator.
 
 ### STEP 1 — Welcome
-- Welcome message introducing Student OS.
+- Welcome message introducing EUPRESIA.
 - Explain the core promise: Plan. Execute. Track. Compete. Improve.
 - Briefly introduce Habits, Planner, Focus Mode, and Analytics.
 - Continue button.
@@ -295,7 +295,7 @@ Do not implement backend authentication, user persistence, protected-route chang
 
 ## 8. Recommended Migration Strategy
 
-To transition from the current "HabitFlow" codebase to "Student OS" without breaking existing structural setup:
+To transition from the current "HabitFlow" codebase to "EUPRESIA" without breaking existing structural setup:
 
 ```mermaid
 flowchart TD
@@ -309,7 +309,7 @@ flowchart TD
 
 ### Strategy Principles
 1. **Preserve Working Shells:** Keep `server.js`, `app.js`, `db.js`, `vite.config.js`, and `AppLayout.jsx` layout shells.
-2. **Rebrand Cleanly:** Update page titles, constants, brand references (`HabitFlow` -> `Student OS`), and navigation labels.
+2. **Rebrand Cleanly:** Update page titles, constants, brand references (`HabitFlow` -> `EUPRESIA`), and navigation labels.
 3. **Additive Model Migration:** Keep `Habit`, `HabitLog`, `Goal`, `User`, `Subscription`. Extend their schemas with missing PRD fields. Add new models (`Task`, `FocusSession`, `ActivityEvent`, `XpLedger`, `Friendship`, `Payment`) modularly.
 4. **Backend-First Validation:** Test each backend API module with automated test scripts or Postman before connecting frontend views.
 
@@ -362,7 +362,7 @@ When you approve proceeding to Phase 1, the exact tasks will be executed in this
 
 1. **Brand & Constants Update:**
    - Update `client/src/utils/constants.js` with:
-     - `APP_NAME = 'Student OS'`
+     - `APP_NAME = 'EUPRESIA'`
      - Categories: `study`, `fitness`, `skills`, `health`, `personal`, `custom`
      - Pricing passes: `Free`, `1 Month (₹99)`, `3 Months (₹249)`, `6 Months (₹449)`.
    - Update `README.md` and page titles.
@@ -385,11 +385,11 @@ When you approve proceeding to Phase 1, the exact tasks will be executed in this
 5. **Model Verification Script:**
    - Run a non-destructive script to verify all Mongoose schemas compile and build indexes without error.
 
-# Student OS — UI Redesign Phase 1: Design System & Shared Components
+# EUPRESIA — UI Redesign Phase 1: Design System & Shared Components
 
 Act as a senior frontend engineer and product designer.
 
-We have completed the visual audit of Student OS. Now implement Phase 1 of the redesign.
+We have completed the visual audit of EUPRESIA. Now implement Phase 1 of the redesign.
 
 ## Objective
 

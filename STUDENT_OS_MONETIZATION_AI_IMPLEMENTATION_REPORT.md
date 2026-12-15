@@ -1,4 +1,4 @@
-# Student OS — Milestone 5: Monetization + AI Coach Implementation Report
+# EUPRESIA — Milestone 5: Monetization + AI Coach Implementation Report
 
 **Date:** 2026-12-12  
 **Milestone:** 5 — Subscriptions, Razorpay Payments & Webhooks, Entitlements, and AI Coach  

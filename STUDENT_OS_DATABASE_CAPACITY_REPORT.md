@@ -1,4 +1,4 @@
-# Student OS — MongoDB Storage Capacity & Growth Report
+# EUPRESIA — MongoDB Storage Capacity & Growth Report
 
 **Date:** 2026-12-12  
 **Project Path:** `E:\SAAS`  

@@ -124,7 +124,7 @@ export const chatWithAiCoach = async (userId, { message }, options = {}) => {
   if (currentCount >= entitlement.aiMonthlyLimit) {
     throw new AppError(
       `Monthly AI Coach limit reached (${currentCount}/${entitlement.aiMonthlyLimit} requests for ${periodKey}).${
-        entitlement.isPremium ? '' : ' Upgrade to a Student OS Pass for 100 requests/month.'
+        entitlement.isPremium ? '' : ' Upgrade to a EUPRESIA Pass for 100 requests/month.'
       }`,
       429,
       'AI_QUOTA_EXCEEDED'
@@ -133,7 +133,7 @@ export const chatWithAiCoach = async (userId, { message }, options = {}) => {
 
   // Strictly sanitized productivity summary — no email, no tokens, no private notes
   const systemPrompt = [
-    'You are the Student OS Academic Productivity Coach. Give concise, practical, encouraging advice.',
+    'You are the EUPRESIA Academic Productivity Coach. Give concise, practical, encouraging advice.',
     `Student first name: ${context.firstName}`,
     `Week: ${context.weekStartDate} to ${context.weekEndDate} (${context.timeZone})`,
     `Today Productivity Score (0.50H + 0.30T + 0.20F): ${context.todayScore}%`,

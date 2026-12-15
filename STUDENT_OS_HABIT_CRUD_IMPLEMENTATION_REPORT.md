@@ -1,4 +1,4 @@
-# Student OS — Phase 3, Step 3: Habit CRUD Backend Implementation Report
+# EUPRESIA — Phase 3, Step 3: Habit CRUD Backend Implementation Report
 
 **Date:** December 12, 2026  
 **Scope:** Habit CRUD validators, service layer, controllers, routes, and live MongoDB API integration tests. (Daily check-ins, XP, and ActivityEvents are intentionally deferred to Step 4.)
@@ -81,7 +81,7 @@ All endpoints require an authenticated `student_os_token` `HttpOnly` cookie (`re
 
 ## 3. Validation and Ownership Strategy
 
-- **Strict Field Allowlisting (`habit.validator.js`):** Only permitted Student OS habit fields are accepted; unexpected properties such as `userId`, `status`, `_id`, or legacy fields immediately return `400 Bad Request`.
+- **Strict Field Allowlisting (`habit.validator.js`):** Only permitted EUPRESIA habit fields are accepted; unexpected properties such as `userId`, `status`, `_id`, or legacy fields immediately return `400 Bad Request`.
 - **No Duplicated Schema Rules:** Mongoose schema handles enum checks, string lengths, calendar date validity, `endDate >= startDate`, and `targetValue >= 1`; validators handle request shape, `ObjectId` syntax, empty update payloads, `custom_weekly` non-empty array requirement, and timezone query validation.
 - **Strict Ownership Scoping (`habit.service.js`):**
   - `createHabit` always sets `userId` from `req.user._id` and forces `status: 'active'`.

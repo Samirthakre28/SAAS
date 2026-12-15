@@ -1,4 +1,4 @@
-# Student OS — Live Backend Authentication Verification Report
+# EUPRESIA — Live Backend Authentication Verification Report
 
 **Verification Date:** December 11, 2026  
 **Database Target:** Local MongoDB (`127.0.0.1:27017` / `student_os`)  

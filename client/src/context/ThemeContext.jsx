@@ -17,7 +17,7 @@ export const ThemeProvider = ({ children }) => {
     } catch {
       // Ignore storage failures
     }
-    return 'system'
+    return 'light'
   })
 
   const [systemPrefersDark, setSystemPrefersDark] = useState(() => getSystemPrefersDark())

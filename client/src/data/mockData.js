@@ -1,5 +1,5 @@
 /**
- * Student OS — Realistic Mock Data Store
+ * EUPRESIA — Realistic Mock Data Store
  * Used strictly for UI rendering and visual interaction testing.
  * Completely decoupled from future backend API and database implementations.
  */

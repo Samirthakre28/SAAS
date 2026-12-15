@@ -26,6 +26,7 @@ import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
 import { ProgressBar } from '../components/ui/ProgressBar.jsx'
 import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 import {
   habitsApi,
   tasksApi,
@@ -52,7 +53,7 @@ const ChartTooltip = ({ active, payload, label }) => {
       {payload.map((item) => (
         <div key={item.dataKey} className="flex items-center justify-between gap-4">
           <span className="text-[var(--text-secondary)]">{item.name}</span>
-          <span className="font-semibold text-[var(--accent-emerald)] tabular-nums">
+          <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
             {item.value}%
           </span>
         </div>
@@ -63,9 +64,9 @@ const ChartTooltip = ({ active, payload, label }) => {
 
 const ActivityRings = ({ habitPct = 0, taskPct = 0, focusPct = 0 }) => {
   const rings = [
-    { r: 44, pct: habitPct, color: '#10B981' },
-    { r: 34, pct: taskPct, color: '#0A84FF' },
-    { r: 24, pct: focusPct, color: '#F59E0B' }
+    { r: 44, pct: habitPct, color: '#A58C69' },
+    { r: 34, pct: taskPct, color: '#C4AE8D' },
+    { r: 24, pct: focusPct, color: '#DED5C7' }
   ]
   return (
     <svg viewBox="0 0 112 112" className="w-24 h-24 shrink-0 -rotate-90" aria-hidden="true">
@@ -103,6 +104,22 @@ const ActivityRings = ({ habitPct = 0, taskPct = 0, focusPct = 0 }) => {
   )
 }
 
+const WEEK_STRIP_DAYS = (() => {
+  const now = new Date()
+  const dayIdx = now.getDay() === 0 ? 6 : now.getDay() - 1
+  const monday = new Date(now)
+  monday.setDate(now.getDate() - dayIdx)
+  return Array.from({ length: 7 }, (_, i) => {
+    const dt = new Date(monday)
+    dt.setDate(monday.getDate() + i)
+    return {
+      label: dt.toLocaleDateString('en-US', { weekday: 'short' }),
+      dateNum: dt.getDate(),
+      isToday: i === dayIdx
+    }
+  })
+})()
+
 const TODAY_FORMATTED = new Date().toLocaleDateString('en-US', {
   weekday: 'long',
   month: 'short',
@@ -110,7 +127,8 @@ const TODAY_FORMATTED = new Date().toLocaleDateString('en-US', {
 })
 
 export const Overview = () => {
-  const { user: authUser } = useAuth()
+  const { user: authUser, isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { requireAuthOrPrompt } = useGuestAuth()
   const [loading, setLoading] = useState(true)
   const [habits, setHabits] = useState([])
   const [tasks, setTasks] = useState([])
@@ -128,6 +146,10 @@ export const Overview = () => {
   const [busyId, setBusyId] = useState(null)
 
   const loadOverview = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoading(false)
+      return
+    }
     try {
       const [habRes, taskRes, focusRes, anaRes, xpRes, achRes, frRes, lbRes] =
         await Promise.all([
@@ -163,13 +185,25 @@ export const Overview = () => {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setHabits([])
+      setTasks([])
+      setFocusStats({ todayMinutes: 0, todaySessions: 0 })
+      setAnalytics(null)
+      setLoading(false)
+      return
+    }
     loadOverview()
-  }, [loadOverview])
+  }, [isAuthLoading, isAuthenticated, loadOverview])
 
   const handleToggleHabit = async (habit) => {
+    if (!requireAuthOrPrompt({ type: 'CREATE_HABIT', route: '/habits', label: 'track and save habits' })) {
+      return
+    }
     if (busyId) return
     setBusyId(habit.id)
     try {
@@ -187,6 +221,9 @@ export const Overview = () => {
   }
 
   const handleToggleTask = async (task) => {
+    if (!requireAuthOrPrompt({ type: 'CREATE_TASK', route: '/planner', label: 'manage and save tasks' })) {
+      return
+    }
     if (busyId) return
     setBusyId(task.id)
     try {
@@ -219,8 +256,8 @@ export const Overview = () => {
   if (loading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
-        <Loader2 className="w-6 h-6 animate-spin text-[var(--accent-emerald)]" />
-        <p className="text-sm font-medium">Loading your workspace...</p>
+        <Loader2 className="w-6 h-6 animate-spin text-[var(--accent-primary)]" />
+        <p className="text-sm font-medium">Getting things ready...</p>
       </div>
     )
   }
@@ -232,14 +269,17 @@ export const Overview = () => {
         <div>
           <p className="text-xs font-medium text-[var(--text-secondary)]">{todayFormatted}</p>
           <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight mt-1">
-            Good to see you, {firstName}
+            {isAuthenticated ? `Make today count, ${firstName}.` : 'Your day, at a glance.'}
           </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+            A little progress goes a long way.
+          </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link to="/focus">
             <Button variant="primary" size="sm" icon={Play}>
-              Start Focus
+              Start focus
             </Button>
           </Link>
           <Link to="/planner">
@@ -269,15 +309,15 @@ export const Overview = () => {
               </div>
               <div className="flex items-center gap-4 mt-3 text-xs text-[var(--text-secondary)]">
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#A58C69]" />
                   Habits {habitPct}%
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#0A84FF]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C4AE8D]" />
                   Tasks {taskPct}%
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#DED5C7]" />
                   Focus {focusPct}%
                 </span>
               </div>
@@ -293,7 +333,7 @@ export const Overview = () => {
             </div>
             <div className="flex-1 sm:flex-none">
               <span className="text-[11px] text-[var(--text-muted)] block">Weekly XP</span>
-              <span className="text-lg font-bold text-[var(--accent-emerald)] tabular-nums">
+              <span className="text-lg font-bold text-[var(--accent-primary)] tabular-nums">
                 +{gamification.xp?.weeklyXp ?? 0}
               </span>
             </div>
@@ -309,7 +349,7 @@ export const Overview = () => {
             </div>
             <Link
               to="/analysis"
-              className="text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1"
+              className="text-xs font-medium text-[var(--text-primary)] hover:underline flex items-center gap-1"
             >
               Analysis <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -319,9 +359,9 @@ export const Overview = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="appleTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                    <linearGradient id="refTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#C4AE8D" stopOpacity={0.45} />
+                      <stop offset="95%" stopColor="#F0EADF" stopOpacity={0.05} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
@@ -344,9 +384,9 @@ export const Overview = () => {
                     type="monotone"
                     dataKey="score"
                     name="Score"
-                    stroke="#10B981"
-                    strokeWidth={2}
-                    fill="url(#appleTrendGrad)"
+                    stroke="var(--chart-primary)"
+                    strokeWidth={2.2}
+                    fill="url(#refTrendGrad)"
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -358,6 +398,32 @@ export const Overview = () => {
           </div>
         </Card>
       </div>
+
+      {/* Compact Modular Calendar Strip */}
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">This Week</h2>
+            <p className="text-xs text-[var(--text-secondary)]">Current week schedule</p>
+          </div>
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2 flex-1 max-w-md">
+            {WEEK_STRIP_DAYS.map((d) => (
+              <Link
+                key={d.label}
+                to="/planner"
+                className={`py-2 px-1 rounded-2xl text-center transition-colors ${
+                  d.isToday
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold'
+                    : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-cream)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="text-[10px] block uppercase">{d.label}</span>
+                <span className="text-xs font-bold tabular-nums mt-0.5 block">{d.dateNum}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </Card>
 
       {/* 3. Today's Habits & Today's Tasks */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -373,7 +439,7 @@ export const Overview = () => {
               </div>
               <Link
                 to="/habits"
-                className="text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1"
+                className="text-xs font-medium text-[var(--text-primary)] hover:underline flex items-center gap-1"
               >
                 All Habits <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -391,7 +457,7 @@ export const Overview = () => {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {habit.completedToday ? (
-                        <CheckCircle2 className="w-5 h-5 text-[var(--accent-emerald)] shrink-0" />
+                        <CheckCircle2 className="w-5 h-5 text-[var(--accent-primary)] shrink-0" />
                       ) : (
                         <Circle className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
                       )}
@@ -406,7 +472,7 @@ export const Overview = () => {
                       </span>
                     </div>
                     <span className="text-xs text-[var(--text-secondary)] tabular-nums shrink-0 flex items-center gap-1">
-                      <Flame className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+                      <Flame className="w-3.5 h-3.5 text-[var(--decor-tan)]" />
                       {habit.currentStreak || 0}d
                     </span>
                   </button>
@@ -414,7 +480,7 @@ export const Overview = () => {
               </div>
             ) : (
               <p className="text-xs text-[var(--text-muted)] py-6">
-                No habits scheduled for today. Create your first routine in Habits.
+                Every good routine starts somewhere. Create your first habit.
               </p>
             )}
           </div>
@@ -432,7 +498,7 @@ export const Overview = () => {
               </div>
               <Link
                 to="/planner"
-                className="text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1"
+                className="text-xs font-medium text-[var(--text-primary)] hover:underline flex items-center gap-1"
               >
                 Open Planner <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -452,7 +518,7 @@ export const Overview = () => {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {done ? (
-                          <CheckCircle2 className="w-5 h-5 text-[var(--accent-blue)] shrink-0" />
+                          <CheckCircle2 className="w-5 h-5 text-[var(--text-primary)] shrink-0" />
                         ) : (
                           <Circle className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
                         )}
@@ -484,7 +550,7 @@ export const Overview = () => {
               </div>
             ) : (
               <p className="text-xs text-[var(--text-muted)] py-6">
-                Your task list is clear. Add study tasks in Daily Planner.
+                Nothing planned just yet. Add one task to give your day direction.
               </p>
             )}
           </div>
@@ -497,7 +563,7 @@ export const Overview = () => {
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-[var(--accent-emerald)]" />
+                <Trophy className="w-4 h-4 text-[var(--accent-primary)]" />
                 Level & XP
               </span>
               <Badge variant="emerald" size="sm">
@@ -514,7 +580,7 @@ export const Overview = () => {
           </div>
           <Link
             to="/achievements"
-            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center justify-between"
+            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] hover:underline flex items-center justify-between"
           >
             <span>{gamification.unlockedCount}/{gamification.totalAchievements} Badges</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -525,7 +591,7 @@ export const Overview = () => {
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-[var(--accent-amber)]" />
+                <Award className="w-4 h-4 text-[var(--decor-tan)]" />
                 Recent Achievements
               </span>
             </div>
@@ -534,7 +600,7 @@ export const Overview = () => {
                 {gamification.recentAchievements.slice(0, 3).map((ach) => (
                   <div key={ach.key} className="flex items-center justify-between text-xs">
                     <span className="font-medium text-[var(--text-primary)] truncate">{ach.title}</span>
-                    <span className="text-[var(--accent-emerald)] font-semibold tabular-nums shrink-0">
+                    <span className="text-[var(--accent-primary)] font-semibold tabular-nums shrink-0">
                       +{ach.xpAwarded} XP
                     </span>
                   </div>
@@ -548,7 +614,7 @@ export const Overview = () => {
           </div>
           <Link
             to="/achievements"
-            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center justify-between"
+            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] hover:underline flex items-center justify-between"
           >
             <span>View Gallery</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -559,7 +625,7 @@ export const Overview = () => {
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-[var(--accent-blue)]" />
+                <Users className="w-4 h-4 text-[var(--text-primary)]" />
                 Weekly Rank
               </span>
               {gamification.currentUserRank && (
@@ -575,7 +641,7 @@ export const Overview = () => {
                     <span className="text-[var(--text-primary)] font-medium truncate">
                       #{entry.rank} {entry.displayName}
                     </span>
-                    <span className="text-[var(--accent-emerald)] font-semibold tabular-nums shrink-0">
+                    <span className="text-[var(--accent-primary)] font-semibold tabular-nums shrink-0">
                       +{entry.weeklyXp} XP
                     </span>
                   </div>
@@ -589,7 +655,7 @@ export const Overview = () => {
           </div>
           <Link
             to="/friends"
-            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--accent-blue)] hover:underline flex items-center justify-between"
+            className="mt-4 pt-3 border-t border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] hover:underline flex items-center justify-between"
           >
             <span>Friends & Leaderboard</span>
             <ArrowRight className="w-3.5 h-3.5" />

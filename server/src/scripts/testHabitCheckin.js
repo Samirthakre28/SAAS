@@ -1,5 +1,5 @@
 /**
- * Student OS — Phase 3 Step 4: Habit Check-in, Undo, Streak & XP Integration Tests
+ * EUPRESIA — Phase 3 Step 4: Habit Check-in, Undo, Streak & XP Integration Tests
  *
  * Exercises real Express routes, auth middleware, validators, services,
  * concurrency (Promise.all), XP/ActivityEvent synchronization, and live MongoDB.

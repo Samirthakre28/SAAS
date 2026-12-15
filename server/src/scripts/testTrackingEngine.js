@@ -1,5 +1,5 @@
 /**
- * Student OS — Milestone 3: Focus, Productivity Score & Yearly Heatmap Integration Tests
+ * EUPRESIA — Milestone 3: Focus, Productivity Score & Yearly Heatmap Integration Tests
  *
  * Exercises real Express routes, auth middleware, MongoDB persistence,
  * server-side focus duration anti-cheat, +1 XP/5m & 60 XP daily cap,

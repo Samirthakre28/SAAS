@@ -128,7 +128,7 @@ const goalSchema = new mongoose.Schema(
   }
 )
 
-// Synchronize legacy fields with Student OS primary fields
+// Synchronize legacy fields with EUPRESIA primary fields
 goalSchema.pre('validate', function () {
   if (this.targetMetric && !this.targetValue) this.targetValue = this.targetMetric
   if (this.targetValue && !this.targetMetric) this.targetMetric = this.targetValue

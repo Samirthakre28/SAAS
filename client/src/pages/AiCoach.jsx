@@ -18,6 +18,8 @@ import { Card } from '../components/ui/Card.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
 import { aiApi, getApiErrorMessage } from '../services/api.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
 const SUGGESTED_PROMPTS = [
   'How can I improve my habit consistency this week?',
@@ -31,6 +33,8 @@ const formatCurrentTime = () => {
 }
 
 export const AiCoach = () => {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { requireAuthOrPrompt } = useGuestAuth()
   const [coachState, setCoachState] = useState(null)
   const [loadingContext, setLoadingContext] = useState(true)
   const [contextError, setContextError] = useState('')
@@ -43,6 +47,22 @@ export const AiCoach = () => {
   const idCounterRef = useRef(1)
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setCoachState(null)
+      setContextError('')
+      setMessages([
+        {
+          id: 'msg_guest_01',
+          sender: 'coach',
+          category: 'Guest Preview',
+          text: 'Welcome to EUPRESIA AI Coach. Sign in or create a free account to connect your real habit, task, and focus telemetry and ask personalized productivity questions.',
+          time: formatCurrentTime()
+        }
+      ])
+      setLoadingContext(false)
+      return
+    }
     let cancelled = false
     aiApi
       .getCoachContext()
@@ -75,7 +95,7 @@ export const AiCoach = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isAuthLoading, isAuthenticated])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -84,6 +104,16 @@ export const AiCoach = () => {
   const sendUserMessage = async (textToSend) => {
     const trimmed = textToSend.trim()
     if (!trimmed || isSending) return
+
+    if (
+      !requireAuthOrPrompt({
+        type: 'AI_CHAT',
+        route: '/coach',
+        label: 'chat with your AI Coach'
+      })
+    ) {
+      return
+    }
 
     const userMsg = {
       id: `msg_usr_${idCounterRef.current++}`,
@@ -163,8 +193,8 @@ export const AiCoach = () => {
   if (loadingContext) {
     return (
       <div className="py-20 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
-        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
-        <p className="text-sm font-medium">Loading your productivity context & AI quota...</p>
+        <Loader2 className="w-6 h-6 animate-spin text-[var(--text-primary)]" />
+        <p className="text-sm font-medium">Getting things ready...</p>
       </div>
     )
   }
@@ -172,8 +202,8 @@ export const AiCoach = () => {
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
       {contextError && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-xs text-rose-300">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+        <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center gap-2 text-xs text-[var(--text-primary)]">
+          <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
           <span>{contextError}</span>
         </div>
       )}
@@ -192,11 +222,11 @@ export const AiCoach = () => {
             )}
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight flex items-center gap-2.5">
-            <Bot className="w-7 h-7 text-emerald-400" />
-            <span>AI Productivity Coach</span>
+            <Bot className="w-7 h-7 text-[var(--text-primary)]" />
+            <span>AI Coach</span>
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-            Personalized guidance grounded in your real Student OS habit, task, and focus summaries.
+            A clearer way forward. Let&apos;s think through it together.
           </p>
         </div>
 
@@ -216,12 +246,12 @@ export const AiCoach = () => {
 
       {/* Provider Status Banner if API key missing */}
       {provider && !provider.configured && (
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs text-amber-200">
-          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-start gap-3 text-xs text-[var(--text-primary)]">
+          <AlertCircle className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold text-amber-300">AI Provider Credentials Not Configured</p>
-            <p className="text-amber-200/80 mt-0.5">
-              Your live productivity metrics and monthly quota tracking are active, but live AI chat responses require configuring <code className="px-1 py-0.5 rounded bg-[var(--bg-surface)] text-amber-300">AI_API_KEY</code> on the server.
+            <p className="font-bold text-[var(--text-primary)]">AI Provider Credentials Not Configured</p>
+            <p className="text-[var(--text-primary)] mt-0.5">
+              Your live productivity metrics and monthly quota tracking are active, but live AI chat responses require configuring <code className="px-1 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-primary)]">AI_API_KEY</code> on the server.
             </p>
           </div>
         </div>
@@ -233,7 +263,7 @@ export const AiCoach = () => {
           <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
             <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
               <span>Today Score</span>
-              <TrendingUp className="w-4 h-4 text-emerald-400" />
+              <TrendingUp className="w-4 h-4 text-[var(--text-primary)]" />
             </div>
             <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.todayScore}%</p>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">0.50H + 0.30T + 0.20F</p>
@@ -242,7 +272,7 @@ export const AiCoach = () => {
           <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
             <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
               <span>Weekly Habits</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />
             </div>
             <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.habitsCompletedWeek}</p>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{ctx.activeHabitsCount} active routines</p>
@@ -251,7 +281,7 @@ export const AiCoach = () => {
           <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
             <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
               <span>Weekly Tasks</span>
-              <Target className="w-4 h-4 text-blue-400" />
+              <Target className="w-4 h-4 text-[var(--text-primary)]" />
             </div>
             <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.tasksCompletedWeek}</p>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{ctx.tasksPendingWeek} pending this week</p>
@@ -260,7 +290,7 @@ export const AiCoach = () => {
           <Card className="p-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
             <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mb-1">
               <span>Weekly Focus</span>
-              <Clock className="w-4 h-4 text-amber-400" />
+              <Clock className="w-4 h-4 text-[var(--text-primary)]" />
             </div>
             <p className="text-2xl font-black text-[var(--text-primary)]">{ctx.focusMinutesWeek}m</p>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Level {ctx.level} • {ctx.totalXp} XP</p>
@@ -272,12 +302,12 @@ export const AiCoach = () => {
       <Card className="p-0 overflow-hidden bg-[var(--bg-surface)] border-[var(--border-default)] flex flex-col">
         <div className="px-5 py-3.5 border-b border-[var(--border-default)] flex items-center justify-between bg-[var(--bg-secondary)]">
           <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <Sparkles className="w-4 h-4 text-[var(--text-primary)]" />
             <span>Coach Conversation</span>
           </div>
           {quota && (
             <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
-              Remaining this month: <strong className="text-emerald-400">{quota.remaining}</strong>
+              Remaining this month: <strong className="text-[var(--text-primary)]">{quota.remaining}</strong>
             </span>
           )}
         </div>
@@ -295,16 +325,16 @@ export const AiCoach = () => {
                 <div
                   className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                     isUser
-                      ? 'bg-emerald-500 text-slate-950 font-medium'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] font-medium'
                       : isErr
-                      ? 'bg-rose-500/10 border border-rose-500/30 text-rose-200'
+                      ? 'bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)]'
                       : 'bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)]'
                   }`}
                 >
                   {!isUser && msg.category && (
                     <span
                       className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${
-                        isErr ? 'text-rose-400' : 'text-emerald-400'
+                        isErr ? 'text-[var(--text-primary)]' : 'text-[var(--text-primary)]'
                       }`}
                     >
                       {msg.category}
@@ -313,7 +343,7 @@ export const AiCoach = () => {
                   <p className="whitespace-pre-wrap">{msg.text}</p>
                   <span
                     className={`text-[10px] block mt-1.5 ${
-                      isUser ? 'text-slate-900/70 text-right' : 'text-[var(--text-muted)]'
+                      isUser ? 'text-[var(--text-secondary)] text-right' : 'text-[var(--text-muted)]'
                     }`}
                   >
                     {msg.time}
@@ -326,7 +356,7 @@ export const AiCoach = () => {
           {isSending && (
             <div className="flex justify-start">
               <div className="rounded-2xl px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--text-primary)]" />
                 <span>Analyzing your productivity context...</span>
               </div>
             </div>
@@ -342,7 +372,7 @@ export const AiCoach = () => {
               type="button"
               disabled={isSending}
               onClick={() => sendUserMessage(prompt)}
-              className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-emerald-500/50 text-xs text-[var(--text-primary)] hover:text-[var(--text-primary)] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--border-default)] text-xs text-[var(--text-primary)] hover:text-[var(--text-primary)] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
             >
               {prompt}
             </button>
@@ -352,7 +382,7 @@ export const AiCoach = () => {
         {/* Chat Input */}
         <div className="p-4 border-t border-[var(--border-default)] bg-[var(--bg-secondary)]">
           {chatError && (
-            <p className="text-xs text-rose-400 mb-2">{chatError}</p>
+            <p className="text-xs text-[var(--text-primary)] mb-2">{chatError}</p>
           )}
           <div className="flex items-end gap-2.5">
             <textarea
@@ -361,7 +391,7 @@ export const AiCoach = () => {
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Ask about your habits, focus sessions, or tomorrow's plan... (Enter to send)"
-              className="flex-1 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 resize-none"
+              className="flex-1 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-default)] resize-none"
             />
             <Button
               variant="primary"
@@ -379,7 +409,7 @@ export const AiCoach = () => {
 
       {/* 4. Privacy & Data Boundary Notice */}
       <div className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-start gap-3 text-xs text-[var(--text-secondary)]">
-        <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+        <ShieldCheck className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" />
         <div>
           <strong className="text-[var(--text-primary)]">Privacy & Data Boundary:</strong> Only aggregated productivity metrics (completion counts, focus minutes, score, and level) are included in coach prompts. Passwords, authentication tokens, emails, and private notes are never sent to external AI providers.
         </div>

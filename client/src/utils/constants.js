@@ -1,12 +1,12 @@
 /**
- * Student OS — Core Shared Constants
+ * EUPRESIA — Core Shared Constants
  * Authoritative single source of truth for frontend configurations.
  */
 
-export const APP_NAME = 'Student OS'
+export const APP_NAME = 'EUPRESIA'
 export const TAGLINE = 'Plan. Execute. Track. Compete. Improve.'
 
-// Official Student OS Pricing Tiers (INR Prepaid Model)
+// Official EUPRESIA Pricing Tiers (INR Prepaid Model)
 export const PRICING_PLANS = [
   {
     id: 'free',

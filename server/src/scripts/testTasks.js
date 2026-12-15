@@ -1,5 +1,5 @@
 /**
- * Student OS — Milestone 2: Task Management & XP Integration Tests
+ * EUPRESIA — Milestone 2: Task Management & XP Integration Tests
  *
  * Exercises real Express routes, auth middleware, validators, services,
  * concurrency (Promise.all), +5 XP / ActivityEvent sync, overdue stats,

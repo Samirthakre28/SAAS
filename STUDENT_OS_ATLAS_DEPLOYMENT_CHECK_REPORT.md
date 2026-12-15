@@ -1,4 +1,4 @@
-# Student OS — MongoDB Atlas & Render Deployment Check Report
+# EUPRESIA — MongoDB Atlas & Render Deployment Check Report
 
 **Date:** 2026-12-12  
 **Project Path:** `E:\SAAS`  

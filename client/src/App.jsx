@@ -10,6 +10,8 @@ import { AppLayout } from './layouts/AppLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
+import { GuestAuthProvider } from './context/GuestAuthContext'
+import { LoginRequiredModal } from './components/LoginRequiredModal'
 
 // Public & Auth Pages
 import { Landing } from './pages/Landing'
@@ -17,7 +19,7 @@ import { Login } from './pages/Login'
 import { Register } from './pages/Register'
 import { Onboarding } from './pages/Onboarding'
 
-// Student OS Core Module Pages
+// EUPRESIA Core Module Pages
 import { Overview } from './pages/Overview'
 import { Habits } from './pages/Habits'
 import { Planner } from './pages/Planner'
@@ -34,50 +36,54 @@ export const App = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Public Top-Level Landing */}
-          <Route element={<RootLayout />}>
-            <Route index element={<Landing />} />
-            <Route path="onboarding" element={<Onboarding />} />
+        <BrowserRouter>
+          <GuestAuthProvider>
+            <LoginRequiredModal />
+            <Routes>
+              {/* Public Informational & Onboarding Routes */}
+              <Route element={<RootLayout />}>
+                <Route index element={<Landing />} />
+                <Route path="onboarding" element={<Onboarding />} />
 
-            {/* Authentication Flow */}
-            <Route element={<AuthLayout />}>
-              <Route path="login" element={<Login />} />
-              <Route path="register" element={<Register />} />
-            </Route>
+                {/* Authentication Flow */}
+                <Route element={<AuthLayout />}>
+                  <Route path="login" element={<Login />} />
+                  <Route path="register" element={<Register />} />
+                </Route>
 
-            {/* Protected Student OS Application Shell */}
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppLayout />}>
-                {/* Primary Student OS Navigation */}
-                <Route path="overview" element={<Overview />} />
-                <Route path="habits" element={<Habits />} />
-                <Route path="planner" element={<Planner />} />
-                <Route path="focus" element={<FocusMode />} />
-                <Route path="analysis" element={<Analysis />} />
-                <Route path="yearly" element={<YearlyActivity />} />
-                <Route path="friends" element={<Friends />} />
-                <Route path="achievements" element={<Achievements />} />
-                <Route path="coach" element={<AiCoach />} />
-                <Route path="profile" element={<Profile />} />
-                <Route path="settings" element={<Settings />} />
+                {/* Guest-Accessible Application Exploration Routes */}
+                <Route element={<AppLayout />}>
+                  <Route path="overview" element={<Overview />} />
+                  <Route path="habits" element={<Habits />} />
+                  <Route path="planner" element={<Planner />} />
+                  <Route path="focus" element={<FocusMode />} />
+                  <Route path="analysis" element={<Analysis />} />
+                  <Route path="yearly" element={<YearlyActivity />} />
+                  <Route path="friends" element={<Friends />} />
+                  <Route path="achievements" element={<Achievements />} />
+                  <Route path="coach" element={<AiCoach />} />
 
-                {/* Backward Compatibility Redirects */}
-                <Route path="dashboard" element={<Navigate to="/overview" replace />} />
-                <Route path="today" element={<Navigate to="/planner" replace />} />
-                <Route path="calendar" element={<Navigate to="/yearly" replace />} />
-                <Route path="analytics" element={<Navigate to="/analysis" replace />} />
-                <Route path="goals" element={<Navigate to="/planner" replace />} />
+                  {/* Backward Compatibility Redirects */}
+                  <Route path="dashboard" element={<Navigate to="/overview" replace />} />
+                  <Route path="today" element={<Navigate to="/planner" replace />} />
+                  <Route path="calendar" element={<Navigate to="/yearly" replace />} />
+                  <Route path="analytics" element={<Navigate to="/analysis" replace />} />
+                  <Route path="goals" element={<Navigate to="/planner" replace />} />
+
+                  {/* Authenticated-Only Account Routes */}
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="profile" element={<Profile />} />
+                    <Route path="settings" element={<Settings />} />
+                  </Route>
+                </Route>
+
+                {/* Catch-all route */}
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
-            </Route>
-
-            {/* Catch-all route */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            </Routes>
+          </GuestAuthProvider>
+        </BrowserRouter>
+      </AuthProvider>
     </ThemeProvider>
   )
 }

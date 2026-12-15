@@ -1,4 +1,4 @@
-# Student OS — Phase 3, Step 2: Habit Data Model & API Design
+# EUPRESIA — Phase 3, Step 2: Habit Data Model & API Design
 
 **Date:** December 11, 2026  
 **Scope:** Read-only data model, business rules, integrity, and API contract design for the Habits Engine.  

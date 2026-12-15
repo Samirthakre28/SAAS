@@ -1,4 +1,4 @@
-# Student OS — Milestone 4: Gamification Engine Implementation Report
+# EUPRESIA — Milestone 4: Gamification Engine Implementation Report
 
 **Date:** 2026-12-12  
 **Milestone:** 4 — XP & Levels, Achievements, Friends, and Weekly Leaderboard  

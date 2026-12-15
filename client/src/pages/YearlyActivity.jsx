@@ -18,6 +18,8 @@ import { Button } from '../components/ui/Button.jsx'
 import { StatCard } from '../components/ui/StatCard.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import { activityApi, getApiErrorMessage } from '../services/api.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const WEEKDAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']
@@ -29,21 +31,23 @@ const getIntensityClasses = (level, isFuture = false) => {
   }
   switch (level) {
     case 0:
-      return 'bg-[var(--bg-secondary)] border border-[var(--border-subtle)] hover:border-[var(--border-active)]'
+      return 'bg-[#F0EADF] dark:bg-[#3A342B] border border-[#DED5C7] dark:border-[#4B4338] hover:border-[#A58C69]'
     case 1:
-      return 'bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-500/60'
+      return 'bg-[#E5DAC8] dark:bg-[#4B4338] border border-[#DED5C7] dark:border-[#6A5F51] hover:border-[#A58C69]'
     case 2:
-      return 'bg-emerald-500/45 border border-emerald-500/55 hover:border-emerald-400'
+      return 'bg-[#C4AE8D] dark:bg-[#918575] border border-[#A58C69] dark:border-[#C4AE8D] hover:border-[#514638]'
     case 3:
-      return 'bg-emerald-500/75 border border-emerald-500 hover:border-emerald-300'
+      return 'bg-[#A58C69] dark:bg-[#C4AE8D] border border-[#918575] dark:border-[#F8F5EF] hover:border-[#514638]'
     case 4:
-      return 'bg-[#10B981] border border-emerald-400 hover:border-emerald-200'
+      return 'bg-[#514638] dark:bg-[#F8F5EF] border border-[#514638] dark:border-[#F8F5EF] hover:border-[#A58C69]'
     default:
-      return 'bg-[var(--bg-secondary)] border border-[var(--border-subtle)]'
+      return 'bg-[#F0EADF] dark:bg-[#3A342B] border border-[#DED5C7] dark:border-[#4B4338]'
   }
 }
 
 export const YearlyActivity = () => {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { openLoginPrompt } = useGuestAuth()
   const [selectedYear, setSelectedYear] = useState(null)
   const [heatmapPayload, setHeatmapPayload] = useState(null)
   const [selectedDate, setSelectedDate] = useState(null)
@@ -70,6 +74,13 @@ export const YearlyActivity = () => {
   }, [])
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setHeatmapPayload(null)
+      setError('')
+      setIsLoading(false)
+      return
+    }
     let isMounted = true
     const load = async () => {
       try {
@@ -95,7 +106,7 @@ export const YearlyActivity = () => {
     return () => {
       isMounted = false
     }
-  }, [selectedYear])
+  }, [selectedYear, isAuthLoading, isAuthenticated])
 
   const heatmapData = useMemo(() => heatmapPayload?.days || [], [heatmapPayload])
   const yearStats = heatmapPayload?.summary || {
@@ -140,6 +151,28 @@ export const YearlyActivity = () => {
 
     return { weekColumns: weeks, monthOffsets: offsets }
   }, [heatmapData])
+
+  if (!isAuthLoading && !isAuthenticated) {
+    return (
+      <div className="space-y-6 pb-12">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+            Yearly Activity
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+            Every day adds to the bigger picture.
+          </p>
+        </div>
+        <EmptyState
+          icon={Calendar}
+          title="Your journey is waiting to be written."
+          description="Create a free account to build your personal activity history over time."
+          actionLabel="Create account"
+          onAction={() => openLoginPrompt({ type: 'VIEW_YEARLY', route: '/yearly', label: 'view your yearly activity' })}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-8 pb-12 animate-in fade-in duration-150">
@@ -187,10 +220,10 @@ export const YearlyActivity = () => {
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between gap-3"
+          className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
             <span>{error}</span>
           </div>
           <Button variant="ghost" size="xs" onClick={() => fetchHeatmap(selectedYear)}>
@@ -201,7 +234,7 @@ export const YearlyActivity = () => {
 
       {isLoading ? (
         <div className="py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
-          <Loader2 className="w-7 h-7 animate-spin text-emerald-500" />
+          <Loader2 className="w-7 h-7 animate-spin text-[var(--text-primary)]" />
           <p className="text-xs font-medium">Loading yearly activity heatmap...</p>
         </div>
       ) : (
@@ -213,42 +246,42 @@ export const YearlyActivity = () => {
               value={yearStats.activeDaysCount}
               subtitle={`of ${yearStats.totalTrackedDays} days`}
               icon={Calendar}
-              iconColor="text-emerald-400"
+              iconColor="text-[var(--text-primary)]"
             />
             <StatCard
               title="Habits Done"
               value={yearStats.totalHabits}
               subtitle="Annual check-ins"
               icon={CheckCircle2}
-              iconColor="text-teal-400"
+              iconColor="text-[var(--text-primary)]"
             />
             <StatCard
               title="Tasks Done"
               value={yearStats.totalTasks}
               subtitle="Deliverables finished"
               icon={Target}
-              iconColor="text-blue-400"
+              iconColor="text-[var(--text-primary)]"
             />
             <StatCard
               title="Focus Hours"
               value={`${yearStats.totalFocusHours}h`}
               subtitle="Deep work logged"
               icon={Clock}
-              iconColor="text-amber-400"
+              iconColor="text-[var(--text-primary)]"
             />
             <StatCard
               title="Current Streak"
               value={`${yearStats.currentStreak}d`}
               subtitle="Active unbroken"
               icon={Flame}
-              iconColor="text-amber-400"
+              iconColor="text-[var(--text-primary)]"
             />
             <StatCard
               title="Longest Streak"
               value={`${yearStats.longestStreak}d`}
               subtitle="Annual peak record"
               icon={Award}
-              iconColor="text-purple-400"
+              iconColor="text-[var(--text-primary)]"
             />
           </div>
 
@@ -355,7 +388,7 @@ export const YearlyActivity = () => {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] pt-4 border-t border-[var(--border-default)]">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-sm border border-emerald-400 ring-1 ring-emerald-400 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-sm border border-[var(--border-default)] ring-1 ring-emerald-400 inline-block" />
                 <span>Outlined box marks today&apos;s date ({todayLocalDate})</span>
               </div>
               <span>Intensity = Habits + Tasks + (Focus Minutes ÷ 30)</span>
@@ -384,7 +417,7 @@ export const YearlyActivity = () => {
 
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[var(--text-secondary)]">Total Intensity:</span>
-                  <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg font-mono tabular-nums">
+                  <span className="text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-cream)] border border-[var(--border-default)] px-2.5 py-1 rounded-lg font-mono tabular-nums">
                     Level {selectedDate.intensityLevel} • {selectedDate.totalCount} Actions
                   </span>
                 </div>
@@ -393,7 +426,7 @@ export const YearlyActivity = () => {
               {selectedDate.totalCount > 0 || selectedDate.focusMinutes > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                   <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
-                    <div className="flex items-center gap-2 text-emerald-400 mb-2">
+                    <div className="flex items-center gap-2 text-[var(--text-primary)] mb-2">
                       <CheckCircle2 className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Habits Completed</span>
                     </div>
@@ -404,7 +437,7 @@ export const YearlyActivity = () => {
                   </div>
 
                   <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
-                    <div className="flex items-center gap-2 text-blue-400 mb-2">
+                    <div className="flex items-center gap-2 text-[var(--text-primary)] mb-2">
                       <Target className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Tasks Finished</span>
                     </div>
@@ -415,7 +448,7 @@ export const YearlyActivity = () => {
                   </div>
 
                   <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
-                    <div className="flex items-center gap-2 text-amber-400 mb-2">
+                    <div className="flex items-center gap-2 text-[var(--text-primary)] mb-2">
                       <Clock className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Deep Work Focus</span>
                     </div>
@@ -428,7 +461,7 @@ export const YearlyActivity = () => {
                   </div>
 
                   <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col justify-between">
-                    <div className="flex items-center gap-2 text-purple-400 mb-2">
+                    <div className="flex items-center gap-2 text-[var(--text-primary)] mb-2">
                       <Sparkles className="w-4 h-4" />
                       <span className="text-xs font-semibold uppercase tracking-wider">Total Actions</span>
                     </div>

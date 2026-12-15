@@ -55,7 +55,7 @@ const ThemeSegmentedControl = () => {
     <div
       role="group"
       aria-label="Theme preference"
-      className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)]"
+      className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-subtle)]"
     >
       {options.map((opt) => {
         const Icon = opt.icon
@@ -65,7 +65,7 @@ const ThemeSegmentedControl = () => {
             key={opt.id}
             type="button"
             onClick={() => setThemeMode(opt.id)}
-            className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1 py-1.5 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
               active
                 ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -86,10 +86,10 @@ export const AppLayout = () => {
   const [xpSummary, setXpSummary] = useState({ level: 1, totalXp: 0, xpToNextLevel: 200, weeklyXp: 0 })
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, logout } = useAuth()
+  const { user, isAuthenticated, logout } = useAuth()
 
   useEffect(() => {
-    if (!user) return
+    if (!isAuthenticated || !user) return
     let cancelled = false
     xpApi
       .getSummary({ limit: 1 })
@@ -102,7 +102,7 @@ export const AppLayout = () => {
     return () => {
       cancelled = true
     }
-  }, [user, location.pathname])
+  }, [isAuthenticated, user, location.pathname])
 
   const handleLogout = async () => {
     if (isLoggingOut) return
@@ -114,7 +114,7 @@ export const AppLayout = () => {
     } finally {
       setIsLoggingOut(false)
       setIsMobileMenuOpen(false)
-      navigate('/login', { replace: true })
+      navigate('/overview', { replace: true })
     }
   }
 
@@ -123,10 +123,10 @@ export const AppLayout = () => {
 
   const renderNavSection = (label, items, onItemClick) => (
     <div>
-      <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+      <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
         {label}
       </p>
-      <div className="space-y-0.5">
+      <div className="space-y-1">
         {items.map((item) => {
           const Icon = item.icon
           const isActive = location.pathname === item.path
@@ -135,15 +135,15 @@ export const AppLayout = () => {
               key={item.path}
               to={item.path}
               onClick={onItemClick}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-colors ${
+              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-full text-[13px] transition-colors ${
                 isActive
-                  ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-semibold'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]/55 font-medium'
+                  ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium'
               }`}
             >
               <Icon
                 className={`w-4 h-4 shrink-0 ${
-                  isActive ? 'text-[var(--accent-emerald)]' : 'text-[var(--text-muted)]'
+                  isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]'
                 }`}
               />
               <span className="truncate">{item.name}</span>
@@ -156,48 +156,78 @@ export const AppLayout = () => {
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col lg:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[var(--bg-surface)] border-r border-[var(--border-default)] justify-between z-30">
+      {/* Floating Modular Beige Sidebar */}
+      <aside
+        style={{ boxShadow: 'var(--shadow-card)' }}
+        className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-4 lg:left-4 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-3xl justify-between z-30 overflow-hidden"
+      >
         <div className="p-4 flex-1 overflow-y-auto space-y-5">
           {/* Brand */}
-          <Link to="/overview" className="flex items-center gap-2.5 px-2 py-1 group">
-            <div className="h-8 w-8 rounded-xl bg-[#10B981] flex items-center justify-center shadow-sm">
-              <Sparkles className="w-4 h-4 text-white" />
+          <Link to="/overview" className="flex items-center gap-2.5 px-2 py-1">
+            <div className="h-8 w-8 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" />
             </div>
             <div>
               <span className="font-bold text-base tracking-tight text-[var(--text-primary)] block leading-none">
-                Student OS
+                EUPRESIA
               </span>
-              <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
+              <span className="text-[11px] text-[var(--text-secondary)] block mt-0.5">
                 Workspace
               </span>
             </div>
           </Link>
 
-          {/* Compact Level & XP Pill */}
-          <Link
-            to="/achievements"
-            className="block p-3 rounded-xl bg-[var(--bg-secondary)]/70 border border-[var(--border-subtle)] hover:border-[var(--border-active)] transition-colors"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] flex items-center justify-center font-bold text-xs tabular-nums">
-                  L{xpSummary.level}
+          {/* Compact Level & XP Pill (Authenticated) OR Guest Mode Card */}
+          {isAuthenticated ? (
+            <Link
+              to="/achievements"
+              className="block p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-default)] hover:border-[var(--border-active)] transition-colors"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-primary)] flex items-center justify-center font-bold text-xs tabular-nums">
+                    L{xpSummary.level}
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--text-primary)] tabular-nums leading-none">
+                      {xpSummary.totalXp.toLocaleString()} XP
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 tabular-nums">
+                      {xpSummary.xpToNextLevel} to L{xpSummary.level + 1}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-[var(--text-primary)] tabular-nums leading-none">
-                    {xpSummary.totalXp.toLocaleString()} XP
-                  </p>
-                  <p className="text-[11px] text-[var(--text-secondary)] mt-1 tabular-nums">
-                    {xpSummary.xpToNextLevel} to L{xpSummary.level + 1}
-                  </p>
-                </div>
+                <span className="text-[11px] font-semibold text-[var(--accent-primary)] tabular-nums">
+                  +{xpSummary.weeklyXp ?? 0}w
+                </span>
               </div>
-              <span className="text-[11px] font-semibold text-[var(--accent-emerald)] tabular-nums">
-                +{xpSummary.weeklyXp ?? 0}w
-              </span>
+            </Link>
+          ) : (
+            <div className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-default)] space-y-2.5">
+              <div>
+                <p className="text-xs font-semibold text-[var(--text-primary)]">Guest Mode</p>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                  Explore freely. Sign up to save habits, tasks &amp; XP.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Link
+                  to="/login"
+                  state={{ from: location }}
+                  className="text-center py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-cream)] transition-colors"
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/register"
+                  state={{ from: location }}
+                  className="text-center py-1.5 rounded-full bg-[var(--accent-primary)] text-[var(--accent-primary-text)] text-[11px] font-semibold hover:bg-[var(--accent-primary-hover)] transition-colors"
+                >
+                  Sign up
+                </Link>
+              </div>
             </div>
-          </Link>
+          )}
 
           {/* Navigation Groups */}
           <nav className="space-y-5">
@@ -207,65 +237,88 @@ export const AppLayout = () => {
           </nav>
         </div>
 
-        {/* Sidebar Footer: Theme Selector & User Menu */}
-        <div className="p-4 border-t border-[var(--border-default)] space-y-3">
+        {/* Sidebar Footer */}
+        <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 space-y-3">
           <ThemeSegmentedControl />
 
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <Link
-              to="/profile"
-              className="flex items-center gap-2.5 min-w-0 group flex-1"
-            >
-              <div className="w-8 h-8 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-center text-xs font-semibold text-[var(--text-primary)] shrink-0">
-                {initial}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent-emerald)] transition-colors">
-                  {displayName}
-                </p>
-                <p className="text-[11px] text-[var(--text-muted)] truncate">
-                  @{user?.username || 'student'}
-                </p>
-              </div>
-            </Link>
+          {isAuthenticated ? (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <Link to="/profile" className="flex items-center gap-2.5 min-w-0 group flex-1">
+                <div className="w-8 h-8 rounded-full bg-[var(--bg-cream)] border border-[var(--border-default)] flex items-center justify-center text-xs font-semibold text-[var(--text-primary)] shrink-0">
+                  {initial}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--text-primary)] truncate group-hover:underline">
+                    {displayName}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                    @{user?.username || 'student'}
+                  </p>
+                </div>
+              </Link>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-              aria-label="Sign out"
-              title="Sign out"
-              className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--accent-rose)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer shrink-0"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                aria-label="Sign out"
+                title="Sign out"
+                className="p-2 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[var(--text-primary)] truncate">Guest Explorer</p>
+                <p className="text-[11px] text-[var(--text-secondary)] truncate">Previewing workspace</p>
+              </div>
+              <Link
+                to="/login"
+                state={{ from: location }}
+                className="px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-cream)] shrink-0"
+              >
+                Log in
+              </Link>
+            </div>
+          )}
         </div>
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/90 backdrop-blur-md border-b border-[var(--border-default)] px-4 h-14 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-default)] px-4 h-14 flex items-center justify-between">
         <Link to="/overview" className="flex items-center gap-2">
-          <div className="h-7 w-7 rounded-lg bg-[#10B981] flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="h-7 w-7 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-center">
+            <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" />
           </div>
           <span className="font-bold text-base tracking-tight text-[var(--text-primary)]">
-            Student OS
+            EUPRESIA
           </span>
         </Link>
 
         <div className="flex items-center gap-2">
-          <Link
-            to="/achievements"
-            className="px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] text-xs font-semibold text-[var(--text-primary)] tabular-nums"
-          >
-            L{xpSummary.level} • {xpSummary.totalXp} XP
-          </Link>
+          {isAuthenticated ? (
+            <Link
+              to="/achievements"
+              className="px-3 py-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-primary)] tabular-nums"
+            >
+              L{xpSummary.level} • {xpSummary.totalXp} XP
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              state={{ from: location }}
+              className="px-3 py-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-primary)]"
+            >
+              Log in
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
             aria-label="Open navigation menu"
-            className="p-2 rounded-lg text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+            className="p-2 rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -276,18 +329,18 @@ export const AppLayout = () => {
       {isMobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#514638]/35 backdrop-blur-xs"
             onClick={() => setIsMobileMenuOpen(false)}
           />
           <div className="relative w-72 max-w-[85vw] bg-[var(--bg-surface)] border-r border-[var(--border-default)] h-full flex flex-col justify-between p-4 z-10 overflow-y-auto">
             <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)]">
-                <span className="font-bold text-base text-[var(--text-primary)]">Student OS</span>
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+                <span className="font-bold text-base text-[var(--text-primary)]">EUPRESIA</span>
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
-                  className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] cursor-pointer"
+                  className="p-1.5 rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -300,24 +353,45 @@ export const AppLayout = () => {
               </nav>
             </div>
 
-            <div className="pt-4 border-t border-[var(--border-default)] space-y-3 mt-6">
+            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3 mt-6">
               <ThemeSegmentedControl />
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[var(--accent-rose-soft)] text-[var(--accent-rose)] text-xs font-semibold cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>{isLoggingOut ? 'Signing out...' : 'Sign Out'}</span>
-              </button>
+              {isAuthenticated ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>{isLoggingOut ? 'Signing out...' : 'Sign Out'}</span>
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/login"
+                    state={{ from: location }}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="text-center py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    Log in
+                  </Link>
+                  <Link
+                    to="/register"
+                    state={{ from: location }}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="text-center py-2 rounded-full bg-[var(--accent-primary)] text-xs font-semibold text-[var(--accent-primary-text)]"
+                  >
+                    Sign up
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 lg:pl-64 min-w-0">
+      {/* Main Content Area: Spacious Modular Beige UI Canvas */}
+      <main className="flex-1 lg:pl-72 min-w-0">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           <Outlet />
         </div>

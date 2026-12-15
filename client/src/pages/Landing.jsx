@@ -44,57 +44,57 @@ export const Landing = () => {
       title: 'Habit Tracking',
       desc: 'Build daily consistency with daily, weekday, or custom schedules. Track unbroken streaks with freeze safeguards.',
       icon: Flame,
-      color: 'text-emerald-400',
-      bg: 'bg-emerald-500/10 border-emerald-500/20'
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-cream)] border-[var(--border-default)]'
     },
     {
       title: 'Daily Planner',
       desc: 'Organize coursework into priority quadrants (urgent, high, medium, low). Link daily tasks directly to semester goals.',
       icon: Target,
-      color: 'text-blue-400',
-      bg: 'bg-blue-500/10 border-blue-500/20'
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
     },
     {
       title: 'Focus Mode',
       desc: 'Distraction-free Pomodoro study timer (25m/50m/custom). Visual countdown, break reminders, and verified session logs.',
       icon: Clock,
-      color: 'text-purple-400',
-      bg: 'bg-purple-500/10 border-purple-500/20'
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
     },
     {
       title: 'Productivity Analytics',
       desc: 'Transparent multi-factor score: 0.50H + 0.30T + 0.20F. Discover performance trends and diagnose schedule bottlenecks.',
       icon: BarChart3,
-      color: 'text-amber-400',
-      bg: 'bg-amber-500/10 border-amber-500/20'
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
     },
     {
       title: 'Yearly Activity',
       desc: '365-day GitHub-style consistency heatmap. Track your annual study intensity and maintain unbroken semester momentum.',
       icon: Activity,
-      color: 'text-teal-400',
-      bg: 'bg-teal-500/10 border-teal-500/20'
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
     },
     {
       title: 'Achievements & XP',
       desc: 'Gamified student progression. Earn XP check-ins, advance level tiers, and unlock milestones across habits and focus blocks.',
       icon: Award,
-      color: 'text-indigo-400',
-      bg: 'bg-indigo-500/10 border-indigo-500/20'
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
     },
     {
       title: 'Friends & Leaderboard',
       desc: 'Accountability through friendly peer rankings. Weekly podium standings, mutual study connections, and campus discovery.',
       icon: Users,
-      color: 'text-cyan-400',
-      bg: 'bg-cyan-500/10 border-cyan-500/20'
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
     },
     {
       title: 'AI Coach',
       desc: 'Simulated routine pattern diagnostics. Identifies afternoon study fatigue and recommends evidence-based schedule tweaks.',
       icon: Bot,
-      color: 'text-rose-400',
-      bg: 'bg-rose-500/10 border-rose-500/20',
+      color: 'text-[var(--text-primary)]',
+      bg: 'bg-[var(--bg-secondary)] border-[var(--border-default)]',
       isDemo: true
     }
   ]
@@ -196,16 +196,16 @@ export const Landing = () => {
 
   const faqs = [
     {
-      q: 'What is Student OS?',
-      a: 'Student OS is an all-in-one productivity operating system engineered specifically for college students. It combines daily habit tracking, coursework planning, Pomodoro focus timers, 365-day heatmaps, and peer leaderboards into a unified, distraction-free interface.'
+      q: 'What is EUPRESIA?',
+      a: 'EUPRESIA is an all-in-one productivity operating system engineered specifically for college students. It combines daily habit tracking, coursework planning, Pomodoro focus timers, 365-day heatmaps, and peer leaderboards into a unified, distraction-free interface.'
     },
     {
-      q: 'Is Student OS free to use?',
+      q: 'Is EUPRESIA free to use?',
       a: 'Yes! The Free Starter plan is 100% free forever and includes up to 5 habits, basic task management, and personal daily streaks. If you need unlimited habits, custom Pomodoro analytics, AI audits, and campus leaderboards, you can upgrade to prepaid student passes starting at ₹99.'
     },
     {
       q: 'Can I track both habits and assignments?',
-      a: 'Yes. Student OS features distinct modules for recurring habits (daily or weekday schedules with streaks) and specific academic assignments (categorized by course, priority, due date, and estimated duration).'
+      a: 'Yes. EUPRESIA features distinct modules for recurring habits (daily or weekday schedules with streaks) and specific academic assignments (categorized by course, priority, due date, and estimated duration).'
     },
     {
       q: 'How does Focus Mode work?',
@@ -220,13 +220,13 @@ export const Landing = () => {
       a: 'Currently, the AI Coach is implemented as an on-device simulated demonstration powered by local deterministic rule templates and sample student telemetry. No external LLMs (such as OpenAI or Google Gemini) are connected, and no personal student notes or habits are transmitted over the network.'
     },
     {
-      q: 'Can I use Student OS on mobile?',
-      a: 'Yes. Student OS is fully responsive across mobile phones, tablets, and desktop displays with touch-friendly navigation, an adaptive slide-out drawer, and streamlined cards.'
+      q: 'Can I use EUPRESIA on mobile?',
+      a: 'Yes. EUPRESIA is fully responsive across mobile phones, tablets, and desktop displays with touch-friendly navigation, an adaptive slide-out drawer, and streamlined cards.'
     }
   ]
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-between selection:bg-emerald-500 selection:text-white font-sans">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-between selection:bg-[var(--accent-primary)] selection:text-[var(--accent-primary-text)] font-sans">
       {/* =========================================================================
           1. NAVIGATION
       ========================================================================= */}
@@ -234,12 +234,12 @@ export const Landing = () => {
         <div className="px-5 sm:px-8 py-3.5 flex items-center justify-between max-w-7xl mx-auto w-full">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5 text-slate-950" />
+            <div className="h-9 w-9 rounded-xl bg-[var(--bg-cream)] flex items-center justify-center shadow-lg shadow-sm group-hover:scale-105 transition-transform">
+              <Sparkles className="w-5 h-5 text-[var(--text-secondary)]" />
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="font-extrabold text-lg tracking-tight text-[var(--text-primary)]">Student OS</span>
-              <span className="hidden sm:inline-block text-[10px] font-semibold text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded-md">
+              <span className="font-extrabold text-lg tracking-tight text-[var(--text-primary)]">EUPRESIA</span>
+              <span className="hidden sm:inline-block text-[10px] font-semibold text-[var(--text-primary)] border border-[var(--border-default)] px-1.5 py-0.5 rounded-md">
                 v1.0 Demo
               </span>
             </div>
@@ -288,7 +288,7 @@ export const Landing = () => {
               to="/overview"
               className="text-xs font-semibold text-[var(--text-primary)] px-3 py-1.5 rounded-lg hover:bg-[var(--bg-secondary)] transition-colors"
             >
-              Live Demo
+              Explore App
             </Link>
             <Link
               to="/login"
@@ -298,7 +298,7 @@ export const Landing = () => {
             </Link>
             <Link
               to="/register"
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#10B981] hover:bg-[#059669] text-white transition-all shadow-sm active:scale-95"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent-primary)] hover:opacity-90 text-[var(--accent-primary-text)] transition-all shadow-sm active:scale-95"
             >
               Get Started
             </Link>
@@ -336,7 +336,7 @@ export const Landing = () => {
                 onClick={() => setMobileMenuOpen(false)}
                 className="w-full text-center py-2.5 rounded-xl text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-default)]"
               >
-                Explore Live Demo
+                Explore Workspace
               </Link>
               <div className="grid grid-cols-2 gap-2">
                 <Link
@@ -349,7 +349,7 @@ export const Landing = () => {
                 <Link
                   to="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-center py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950"
+                  className="text-center py-2.5 rounded-xl text-xs font-bold bg-[var(--accent-primary)] text-[var(--text-secondary)]"
                 >
                   Get Started
                 </Link>
@@ -365,29 +365,29 @@ export const Landing = () => {
       <section className="relative pt-16 sm:pt-24 pb-16 px-4 overflow-hidden">
         <div className="max-w-5xl mx-auto text-center">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-6">
-            <Flame className="w-4 h-4 text-emerald-400" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--bg-cream)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs font-semibold uppercase tracking-wider mb-6">
+            <Flame className="w-4 h-4 text-[var(--text-primary)]" />
             <span>Plan. Execute. Track. Compete. Improve.</span>
           </div>
 
           {/* Headline */}
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-[var(--text-primary)] leading-[1.15]">
             Build Better Habits.{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400">
+            <span className="text-transparent bg-clip-text bg-[var(--bg-cream)]">
               Take Control of Your Student Life.
             </span>
           </h1>
 
           {/* Supporting Copy */}
           <p className="text-[var(--text-secondary)] text-sm sm:text-base md:text-lg mt-6 max-w-2xl mx-auto leading-relaxed">
-            Student OS is the unified operating system for ambitious college students. Stop juggling disconnected to-do lists, timer apps, and spreadsheets. Plan semester deliverables, execute deep focus sessions, protect daily habit streaks, and track real productivity in one place.
+            EUPRESIA is the unified operating system for ambitious college students. Stop juggling disconnected to-do lists, timer apps, and spreadsheets. Plan semester deliverables, execute deep focus sessions, protect daily habit streaks, and track real productivity in one place.
           </p>
 
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mt-8 max-w-md mx-auto">
             <Link
               to="/register"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shadow-xl shadow-emerald-500/20 group"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-sm font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary)] text-[var(--text-secondary)] transition-all shadow-xl shadow-sm group"
             >
               <span>Get Started</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -403,15 +403,15 @@ export const Landing = () => {
           {/* Transparency Disclaimers */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-5 text-xs text-[var(--text-secondary)]">
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />
               <span>Free Starter tier available</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <ShieldCheck className="w-4 h-4 text-[var(--text-primary)]" />
               <span>Prepaid passes from ₹99 (No card traps)</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />
               <span>Frontend simulation demo</span>
             </div>
           </div>
@@ -422,9 +422,9 @@ export const Landing = () => {
               {/* Preview Window Header */}
               <div className="flex items-center justify-between pb-4 border-b border-[var(--border-default)] mb-5">
                 <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-rose-500/80" />
-                  <span className="w-3 h-3 rounded-full bg-amber-500/80" />
-                  <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
+                  <span className="w-3 h-3 rounded-full bg-[var(--bg-secondary)]" />
+                  <span className="w-3 h-3 rounded-full bg-[var(--bg-secondary)]" />
+                  <span className="w-3 h-3 rounded-full bg-[var(--bg-cream)]" />
                   <span className="text-xs text-[var(--text-secondary)] font-mono ml-2">student-os.workspace/alexchen</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -437,15 +437,15 @@ export const Landing = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                 <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
                   <span className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold">Habits Completed</span>
-                  <p className="text-lg font-black text-emerald-400 mt-0.5">14 / 16 (88%)</p>
+                  <p className="text-lg font-black text-[var(--text-primary)] mt-0.5">14 / 16 (88%)</p>
                 </div>
                 <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
                   <span className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold">Tasks Completed</span>
-                  <p className="text-lg font-black text-amber-400 mt-0.5">8 / 10 (80%)</p>
+                  <p className="text-lg font-black text-[var(--text-primary)] mt-0.5">8 / 10 (80%)</p>
                 </div>
                 <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
                   <span className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold">Focus Logged</span>
-                  <p className="text-lg font-black text-blue-400 mt-0.5">20.4h (1,225m)</p>
+                  <p className="text-lg font-black text-[var(--text-primary)] mt-0.5">20.4h (1,225m)</p>
                 </div>
                 <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
                   <span className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold">Active Streak</span>
@@ -456,7 +456,7 @@ export const Landing = () => {
               {/* Sample Habit & Task Bar */}
               <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <div className="w-6 h-6 rounded-lg bg-[var(--bg-cream)] border border-[var(--border-default)] flex items-center justify-center text-[var(--text-primary)]">
                     <Check className="w-3.5 h-3.5" />
                   </div>
                   <div>
@@ -470,7 +470,7 @@ export const Landing = () => {
 
             {/* Preview Caption */}
             <p className="text-[11px] text-[var(--text-secondary)] mt-2 text-center">
-              Student OS Workspace preview • Rendered using sample student telemetry for visual representation
+              EUPRESIA Workspace preview • Rendered using sample student telemetry for visual representation
             </p>
           </div>
         </div>
@@ -486,7 +486,7 @@ export const Landing = () => {
             Everything Ambitious Students Need to Excel
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-2">
-            Each feature in Student OS is intentionally designed to reinforce academic execution and sustained study discipline.
+            Each feature in EUPRESIA is intentionally designed to reinforce academic execution and sustained study discipline.
           </p>
         </div>
 
@@ -523,7 +523,7 @@ export const Landing = () => {
         <div className="text-center max-w-2xl mx-auto mb-14">
           <Badge variant="default" size="sm" className="mb-2">Three-Step Methodology</Badge>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">
-            How Student OS Powers Your Academic Momentum
+            How EUPRESIA Powers Your Academic Momentum
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-2">
             A continuous loop from morning routines to evening performance reviews.
@@ -540,7 +540,7 @@ export const Landing = () => {
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="font-black text-2xl font-mono text-emerald-400">{step.num}</span>
+                    <span className="font-black text-2xl font-mono text-[var(--text-primary)]">{step.num}</span>
                     <div className="w-8 h-8 rounded-lg bg-[var(--bg-secondary)] flex items-center justify-center text-[var(--text-primary)]">
                       <Icon className="w-4 h-4" />
                     </div>
@@ -574,7 +574,7 @@ export const Landing = () => {
               key={plan.name}
               className={`p-6 rounded-2xl flex flex-col justify-between relative ${
                 plan.highlight
-                  ? 'bg-gradient-to-b from-emerald-950/40 via-slate-900 to-slate-900 border-2 border-emerald-500/60 shadow-xl shadow-emerald-500/10'
+                  ? 'bg-[var(--bg-cream)] border-2 border-[var(--border-default)] shadow-xl shadow-sm'
                   : 'bg-[var(--bg-surface)] border border-[var(--border-default)]'
               }`}
             >
@@ -587,7 +587,7 @@ export const Landing = () => {
                 </div>
 
                 {plan.subtitle && (
-                  <p className="text-[11px] font-semibold text-emerald-400">{plan.subtitle}</p>
+                  <p className="text-[11px] font-semibold text-[var(--text-primary)]">{plan.subtitle}</p>
                 )}
 
                 <div className="mt-3 flex items-baseline gap-1">
@@ -602,7 +602,7 @@ export const Landing = () => {
                 <ul className="space-y-2 text-xs text-[var(--text-primary)]">
                   {plan.features.map((feat, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0 mt-0.5" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -613,8 +613,8 @@ export const Landing = () => {
                 to="/register"
                 className={`mt-6 w-full py-2.5 px-4 text-center rounded-xl text-xs font-bold transition-all ${
                   plan.highlight
-                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/20'
-                    : 'bg-[var(--bg-secondary)] hover:bg-slate-700 text-[var(--text-primary)]'
+                    ? 'bg-[var(--accent-primary)] hover:bg-[var(--accent-primary)] text-[var(--text-secondary)] shadow-md shadow-sm'
+                    : 'bg-[var(--bg-secondary)] hover:bg-[var(--bg-secondary)] text-[var(--text-primary)]'
                 }`}
               >
                 {plan.ctaText}
@@ -642,7 +642,7 @@ export const Landing = () => {
             Frequently Asked Questions
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-            Honest answers regarding Student OS capabilities and current demo status.
+            Honest answers regarding EUPRESIA capabilities and current demo status.
           </p>
         </div>
 
@@ -657,12 +657,12 @@ export const Landing = () => {
                 <button
                   type="button"
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="w-full p-4 text-left flex items-center justify-between text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:text-emerald-400 transition-colors gap-4"
+                  className="w-full p-4 text-left flex items-center justify-between text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--text-primary)] transition-colors gap-4"
                 >
                   <span>{faq.q}</span>
                   <ChevronDown
                     className={`w-4 h-4 text-[var(--text-secondary)] shrink-0 transition-transform ${
-                      isOpen ? 'rotate-180 text-emerald-400' : ''
+                      isOpen ? 'rotate-180 text-[var(--text-primary)]' : ''
                     }`}
                   />
                 </button>
@@ -680,19 +680,19 @@ export const Landing = () => {
       {/* =========================================================================
           7. FINAL CTA & FOOTER
       ========================================================================= */}
-      <section className="py-16 px-4 border-t border-[var(--border-default)] bg-gradient-to-b from-slate-950 via-slate-900/70 to-[#090D16]">
+      <section className="py-16 px-4 border-t border-[var(--border-default)] bg-[var(--bg-cream)]">
         <div className="max-w-4xl mx-auto text-center">
           <h2 className="text-2xl sm:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">
             Ready to Take Control of Your Semester?
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-3 max-w-lg mx-auto leading-relaxed">
-            Join students building daily discipline, mastering assignments, and staying accountable with Student OS.
+            Join students building daily discipline, mastering assignments, and staying accountable with EUPRESIA.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-6">
             <Link
               to="/register"
-              className="w-full sm:w-auto px-7 py-3 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shadow-lg shadow-emerald-500/20"
+              className="w-full sm:w-auto px-7 py-3 rounded-xl text-xs sm:text-sm font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary)] text-[var(--text-secondary)] transition-all shadow-lg shadow-sm"
             >
               Get Started Free
             </Link>
@@ -710,10 +710,10 @@ export const Landing = () => {
       <footer className="border-t border-[var(--border-default)] py-8 px-6 bg-[var(--bg-secondary)]">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-[var(--text-secondary)]">
           <div className="flex items-center gap-2.5">
-            <div className="h-6 w-6 rounded-lg bg-emerald-500 flex items-center justify-center">
-              <Sparkles className="w-3.5 h-3.5 text-slate-950" />
+            <div className="h-6 w-6 rounded-lg bg-[var(--accent-primary)] flex items-center justify-center">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
             </div>
-            <span className="font-extrabold text-[var(--text-primary)] text-sm tracking-tight">Student OS</span>
+            <span className="font-extrabold text-[var(--text-primary)] text-sm tracking-tight">EUPRESIA</span>
             <span className="text-[var(--text-secondary)]">— Plan. Execute. Track. Compete. Improve.</span>
           </div>
 
@@ -727,7 +727,7 @@ export const Landing = () => {
           </div>
 
           <div className="text-center md:text-right">
-            &copy; {CURRENT_YEAR} Student OS. Built for student academic momentum.
+            &copy; {CURRENT_YEAR} EUPRESIA. Built for student academic momentum.
           </div>
         </div>
       </footer>

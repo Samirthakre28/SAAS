@@ -142,8 +142,8 @@ export const Profile = () => {
   if (loading) {
     return (
       <div className="py-20 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
-        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
-        <p className="text-sm font-medium">Loading student profile...</p>
+        <Loader2 className="w-6 h-6 animate-spin text-[var(--text-primary)]" />
+        <p className="text-sm font-medium">Getting things ready...</p>
       </div>
     )
   }
@@ -154,7 +154,7 @@ export const Profile = () => {
 
   if (!user) {
     return (
-      <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+      <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-primary)]">
         {error || 'Unable to load profile.'}
       </div>
     )
@@ -166,24 +166,24 @@ export const Profile = () => {
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
       {saveMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-xs text-emerald-300 font-semibold">
-          <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="p-3.5 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] flex items-center gap-2 text-xs text-[var(--text-primary)] font-semibold">
+          <Check className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
           <span>{saveMessage}</span>
         </div>
       )}
 
       {/* 1. Profile Header Card */}
-      <Card className="p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border-[var(--border-default)]">
+      <Card className="p-6 sm:p-8 bg-[var(--bg-cream)] border-[var(--border-default)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center gap-5">
             {user.avatarUrl ? (
               <img
                 src={user.avatarUrl}
                 alt={user.displayName}
-                className="w-20 h-20 rounded-2xl object-cover border-2 border-emerald-500/40 shrink-0"
+                className="w-20 h-20 rounded-2xl object-cover border-2 border-[var(--border-default)] shrink-0"
               />
             ) : (
-              <div className="w-20 h-20 rounded-2xl bg-emerald-500/15 border-2 border-emerald-500/40 flex items-center justify-center text-2xl font-black text-emerald-400 shrink-0">
+              <div className="w-20 h-20 rounded-2xl bg-[var(--bg-cream)] border-2 border-[var(--border-default)] flex items-center justify-center text-2xl font-black text-[var(--text-primary)] shrink-0">
                 {getInitials(user.displayName)}
               </div>
             )}
@@ -228,11 +228,11 @@ export const Profile = () => {
             <span className="text-[var(--text-secondary)] font-medium">
               Level {stats.level || 1} Progress
             </span>
-            <span className="text-purple-300 font-bold">
+            <span className="text-[var(--text-primary)] font-bold">
               {stats.xpToNextLevel ?? 200} XP to Level {(stats.level || 1) + 1}
             </span>
           </div>
-          <ProgressBar value={stats.progressPercentage || 0} color="bg-purple-500" height="h-2" />
+          <ProgressBar value={stats.progressPercentage || 0} color="bg-[var(--decor-tan)]" height="h-2" />
         </div>
       </Card>
 
@@ -295,10 +295,10 @@ export const Profile = () => {
 
           <div className="pt-3 border-t border-[var(--border-default)] flex items-center justify-between text-xs">
             <span className="text-[var(--text-secondary)] flex items-center gap-1.5">
-              {React.createElement(visibilityIcon, { className: 'w-3.5 h-3.5 text-emerald-400' })}
+              {React.createElement(visibilityIcon, { className: 'w-3.5 h-3.5 text-[var(--text-primary)]' })}
               Profile Visibility: <strong className="text-[var(--text-primary)] capitalize">{user.visibility}</strong>
             </span>
-            <Link to="/settings" className="text-emerald-400 hover:underline">
+            <Link to="/settings" className="text-[var(--text-primary)] hover:underline">
               Manage in Settings
             </Link>
           </div>
@@ -311,28 +311,28 @@ export const Profile = () => {
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
               <span className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                 Habits Completed
               </span>
               <p className="text-xl font-black text-[var(--text-primary)] mt-1">{stats.habitsCompleted ?? 0}</p>
             </div>
             <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
               <span className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
-                <TrendingUp className="w-3.5 h-3.5 text-blue-400" />
+                <TrendingUp className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                 Tasks Completed
               </span>
               <p className="text-xl font-black text-[var(--text-primary)] mt-1">{stats.tasksCompleted ?? 0}</p>
             </div>
             <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
               <span className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-amber-400" />
+                <Clock className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                 Total Focus Time
               </span>
               <p className="text-xl font-black text-[var(--text-primary)] mt-1">{stats.totalFocusMinutes ?? 0}m</p>
             </div>
             <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
               <span className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-purple-400" />
+                <Award className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                 Badges Unlocked
               </span>
               <p className="text-xl font-black text-[var(--text-primary)] mt-1">{stats.achievementsUnlocked ?? 0}</p>
@@ -346,7 +346,7 @@ export const Profile = () => {
         <Card className="p-6 bg-[var(--bg-surface)] border-[var(--border-default)] space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
             <h2 className="text-base font-bold text-[var(--text-primary)]">Unlocked Achievements</h2>
-            <Link to="/achievements" className="text-xs text-emerald-400 hover:underline flex items-center gap-1">
+            <Link to="/achievements" className="text-xs text-[var(--text-primary)] hover:underline flex items-center gap-1">
               View All <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -372,7 +372,7 @@ export const Profile = () => {
         <Card className="p-6 bg-[var(--bg-surface)] border-[var(--border-default)] space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
             <h2 className="text-base font-bold text-[var(--text-primary)]">Recent XP Activity</h2>
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <Sparkles className="w-4 h-4 text-[var(--text-primary)]" />
           </div>
           {xpHistory.length > 0 ? (
             <div className="space-y-2.5">
@@ -387,7 +387,7 @@ export const Profile = () => {
                     </span>
                     <p className="text-[11px] text-[var(--text-muted)]">{item.localDate}</p>
                   </div>
-                  <span className={`font-bold ${item.xpDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  <span className={`font-bold ${item.xpDelta >= 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-primary)]'}`}>
                     {item.xpDelta >= 0 ? `+${item.xpDelta}` : item.xpDelta} XP
                   </span>
                 </div>
@@ -409,8 +409,8 @@ export const Profile = () => {
       >
         <form onSubmit={handleSaveProfile} className="space-y-4">
           {modalError && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-xs text-rose-300">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center gap-2 text-xs text-[var(--text-primary)]">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
               <span>{modalError}</span>
             </div>
           )}
@@ -423,7 +423,7 @@ export const Profile = () => {
                 required
                 value={editForm.displayName}
                 onChange={(e) => setEditForm({ ...editForm, displayName: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
               />
             </div>
             <div>
@@ -433,7 +433,7 @@ export const Profile = () => {
                 required
                 value={editForm.username}
                 onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
               />
             </div>
           </div>
@@ -445,7 +445,7 @@ export const Profile = () => {
               maxLength={200}
               value={editForm.bio}
               onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 resize-none"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] resize-none"
             />
           </div>
 
@@ -456,7 +456,7 @@ export const Profile = () => {
                 type="text"
                 value={editForm.institution}
                 onChange={(e) => setEditForm({ ...editForm, institution: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
               />
             </div>
             <div>
@@ -465,7 +465,7 @@ export const Profile = () => {
                 type="text"
                 value={editForm.degree}
                 onChange={(e) => setEditForm({ ...editForm, degree: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
               />
             </div>
             <div>
@@ -474,7 +474,7 @@ export const Profile = () => {
                 type="text"
                 value={editForm.academicYear}
                 onChange={(e) => setEditForm({ ...editForm, academicYear: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
               />
             </div>
           </div>

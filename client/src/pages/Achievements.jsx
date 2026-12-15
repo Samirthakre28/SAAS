@@ -25,6 +25,8 @@ import { StatCard } from '../components/ui/StatCard.jsx'
 import { ProgressBar } from '../components/ui/ProgressBar.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import { achievementsApi, xpApi, getApiErrorMessage } from '../services/api.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
 const CATEGORIES = [
   { id: 'all', label: 'All' },
@@ -68,6 +70,8 @@ const formatTimestamp = (iso) => {
 }
 
 export const Achievements = () => {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { openLoginPrompt } = useGuestAuth()
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('recently_unlocked')
@@ -95,6 +99,14 @@ export const Achievements = () => {
   }, [])
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setAchievementsData(null)
+      setXpData(null)
+      setError('')
+      setLoading(false)
+      return
+    }
     let cancelled = false
     achievementsApi
       .list()
@@ -116,7 +128,7 @@ export const Achievements = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isAuthLoading, isAuthenticated])
 
   const getBadgeIcon = (iconName) => {
     switch (iconName) {
@@ -210,8 +222,30 @@ export const Achievements = () => {
   if (loading && !achievementsData) {
     return (
       <div className="py-20 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
-        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
-        <p className="text-sm font-medium">Loading achievements & XP ledger...</p>
+        <Loader2 className="w-6 h-6 animate-spin text-[var(--text-primary)]" />
+        <p className="text-sm font-medium">Getting things ready...</p>
+      </div>
+    )
+  }
+
+  if (!isAuthLoading && !isAuthenticated) {
+    return (
+      <div className="space-y-6 pb-12">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+            Achievements &amp; XP
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+            Every milestone tells a story. Progress deserves recognition.
+          </p>
+        </div>
+        <EmptyState
+          icon={Trophy}
+          title="Progress deserves recognition."
+          description="Create a free account to earn XP and build your collection of milestones."
+          actionLabel="Create account"
+          onAction={() => openLoginPrompt({ type: 'VIEW_ACHIEVEMENTS', route: '/achievements', label: 'save XP and unlock achievements' })}
+        />
       </div>
     )
   }
@@ -219,9 +253,9 @@ export const Achievements = () => {
   return (
     <div className="space-y-8 pb-12 animate-in fade-in duration-150">
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3 text-xs text-rose-300">
+        <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-3 text-xs text-[var(--text-primary)]">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
             <span>{error}</span>
           </div>
           <Button variant="ghost" size="xs" onClick={loadData}>
@@ -234,7 +268,7 @@ export const Achievements = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider bg-[var(--bg-cream)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full">
               Gamification & Rank
             </span>
             <span className="text-xs text-[var(--text-muted)]">{summary.completionPercentage}% Unlocked</span>
@@ -247,18 +281,18 @@ export const Achievements = () => {
 
         {/* Current XP & Level Quick Pill */}
         <div className="p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-center gap-3 self-start sm:self-auto shadow-sm">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center text-[var(--text-primary)] font-black text-sm shadow-md">
+          <div className="w-10 h-10 rounded-xl bg-[var(--bg-cream)] flex items-center justify-center text-[var(--text-primary)] font-black text-sm shadow-md">
             L{level}
           </div>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold text-[var(--text-primary)]">{rankTitle}</span>
-              <span className="text-[10px] font-bold text-purple-400 bg-purple-500/10 px-1.5 py-0.2 rounded border border-purple-500/20">
+              <span className="text-[10px] font-bold text-[var(--text-primary)] bg-[var(--bg-secondary)] px-1.5 py-0.2 rounded border border-[var(--border-default)]">
                 {rankTier}
               </span>
             </div>
             <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-              <strong className="text-amber-400 font-bold">{totalXp.toLocaleString()} Total XP</strong>
+              <strong className="text-[var(--text-primary)] font-bold">{totalXp.toLocaleString()} Total XP</strong>
               <span className="mx-1 text-[var(--text-muted)]">•</span>
               <span>{summary.completionPercentage}% Badges</span>
             </p>
@@ -267,11 +301,11 @@ export const Achievements = () => {
       </div>
 
       {/* 2. Level Progress Section (Hero Card) */}
-      <Card className="p-6 sm:p-8 bg-gradient-to-r from-slate-900 via-slate-900/90 to-purple-950/30 border-purple-500/20 shadow-xl">
+      <Card className="p-6 sm:p-8 bg-[var(--bg-cream)] border-[var(--border-default)] shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
-            <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex flex-col items-center justify-center text-[var(--text-primary)] shadow-xl shadow-purple-500/25 shrink-0">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-purple-200">Level</span>
+            <div className="relative w-20 h-20 rounded-2xl bg-[var(--bg-cream)] flex flex-col items-center justify-center text-[var(--text-primary)] shadow-xl shadow-sm shrink-0">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-primary)]">Level</span>
               <span className="text-3xl font-black">{level}</span>
             </div>
 
@@ -294,7 +328,7 @@ export const Achievements = () => {
             <span className="text-xs font-semibold text-[var(--text-secondary)] block">
               Next Milestone: Level {level + 1}
             </span>
-            <p className="text-sm font-bold text-purple-300 mt-0.5">
+            <p className="text-sm font-bold text-[var(--text-primary)] mt-0.5">
               {xpToNextLevel} XP needed ({levelProgressPercentage}% in current level)
             </p>
           </div>
@@ -303,28 +337,28 @@ export const Achievements = () => {
         <div className="mt-6 pt-6 border-t border-[var(--border-default)] space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className="text-[var(--text-secondary)]">Level {level} Progress</span>
-            <span className="text-purple-300 font-bold">
+            <span className="text-[var(--text-primary)] font-bold">
               {currentLevelXp} / {levelInterval} XP
             </span>
           </div>
-          <ProgressBar value={levelProgressPercentage} color="bg-purple-500" height="h-2" />
+          <ProgressBar value={levelProgressPercentage} color="bg-[var(--decor-tan)]" height="h-2" />
         </div>
 
         <div className="mt-6 pt-4 border-t border-[var(--border-default)] grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs text-[var(--text-secondary)]">
           <div className="flex items-center gap-2">
-            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
             <span>+10 XP per habit check-in</span>
           </div>
           <div className="flex items-center gap-2">
-            <Check className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
             <span>+5 XP per completed task</span>
           </div>
           <div className="flex items-center gap-2">
-            <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
             <span>+1 XP per 5m focus (60/day cap)</span>
           </div>
           <div className="flex items-center gap-2">
-            <Check className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+            <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
             <span>+50–250 XP per milestone badge</span>
           </div>
         </div>
@@ -337,14 +371,14 @@ export const Achievements = () => {
           value={summary.totalAchievements}
           subtitle="Available badges"
           icon={Trophy}
-          iconColor="text-purple-400"
+          iconColor="text-[var(--text-primary)]"
         />
         <StatCard
           title="Unlocked Badges"
           value={summary.unlockedCount}
           subtitle={`${summary.completionPercentage}% completion rate`}
           icon={CheckCircle2}
-          iconColor="text-emerald-400"
+          iconColor="text-[var(--text-primary)]"
         />
         <StatCard
           title="Locked Badges"
@@ -358,7 +392,7 @@ export const Achievements = () => {
           value={`${summary.totalXpFromBadges} XP`}
           subtitle="From completed milestones"
           icon={Sparkles}
-          iconColor="text-amber-400"
+          iconColor="text-[var(--text-primary)]"
         />
       </div>
 
@@ -375,14 +409,14 @@ export const Achievements = () => {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20'
+                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] font-bold shadow-md shadow-sm'
                     : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
                 }`}
               >
                 <span>{cat.label}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isSelected ? 'bg-[var(--bg-secondary)] text-slate-950 font-extrabold' : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+                    isSelected ? 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] font-extrabold' : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                   }`}
                 >
                   {count}
@@ -400,7 +434,7 @@ export const Achievements = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search achievements by title, description, or requirement..."
-              className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-default)] transition-colors"
             />
             {searchQuery && (
               <button
@@ -421,7 +455,7 @@ export const Achievements = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+              className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] cursor-pointer"
             >
               <option value="recently_unlocked">Recently Unlocked</option>
               <option value="xp_desc">XP Reward (Highest First)</option>
@@ -443,7 +477,7 @@ export const Achievements = () => {
                 onClick={() => setSelectedAchievement(ach)}
                 className={`p-5 flex flex-col justify-between transition-all duration-200 cursor-pointer relative group ${
                   ach.unlocked
-                    ? 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-emerald-500/50 hover:bg-[var(--bg-surface)] shadow-sm'
+                    ? 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)] shadow-sm'
                     : 'border-[var(--border-default)] bg-[var(--bg-secondary)] opacity-75 hover:opacity-100 hover:border-[var(--border-default)]'
                 }`}
               >
@@ -452,7 +486,7 @@ export const Achievements = () => {
                     <div
                       className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
                         ach.unlocked
-                          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/10'
+                          ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-md shadow-sm'
                           : 'bg-[var(--bg-secondary)] text-[var(--text-muted)] border border-[var(--border-default)]'
                       }`}
                     >
@@ -490,7 +524,7 @@ export const Achievements = () => {
                 <div className="mt-5 pt-3 border-t border-[var(--border-default)]">
                   {ach.unlocked ? (
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                      <span className="text-[var(--text-primary)] font-semibold flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Unlocked
                       </span>
@@ -504,9 +538,9 @@ export const Achievements = () => {
                         <span className="text-[var(--text-secondary)]">
                           {ach.currentValue} / {ach.target} {ach.unit}
                         </span>
-                        <span className="text-purple-300 font-bold">{ach.progress}%</span>
+                        <span className="text-[var(--text-primary)] font-bold">{ach.progress}%</span>
                       </div>
-                      <ProgressBar value={ach.progress} color="bg-purple-500" height="h-1.5" />
+                      <ProgressBar value={ach.progress} color="bg-[var(--decor-tan)]" height="h-1.5" />
                     </div>
                   )}
                 </div>
@@ -555,8 +589,8 @@ export const Achievements = () => {
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold shrink-0 border ${
                           isNegative
-                            ? 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-                            : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                            ? 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)]'
+                            : 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
                         }`}
                       >
                         <Sparkles className="w-4 h-4" />
@@ -573,7 +607,7 @@ export const Achievements = () => {
 
                     <span
                       className={`font-extrabold text-sm ${
-                        isNegative ? 'text-rose-400' : 'text-emerald-400'
+                        isNegative ? 'text-[var(--text-primary)]' : 'text-[var(--text-primary)]'
                       }`}
                     >
                       {item.xpDelta >= 0 ? `+${item.xpDelta}` : item.xpDelta} XP
@@ -602,7 +636,7 @@ export const Achievements = () => {
               <div
                 className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${
                   selectedAchievement.unlocked
-                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-lg'
+                    ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-lg'
                     : 'bg-[var(--bg-secondary)] text-[var(--text-muted)] border border-[var(--border-default)]'
                 }`}
               >
@@ -643,7 +677,7 @@ export const Achievements = () => {
                   Unlock Requirement
                 </span>
                 <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-primary)] flex items-center gap-2">
-                  <Info className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <Info className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
                   <span>{selectedAchievement.requirement}</span>
                 </div>
               </div>
@@ -651,8 +685,8 @@ export const Achievements = () => {
 
             <div className="pt-2">
               {selectedAchievement.unlocked ? (
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 text-emerald-400 font-bold">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 text-[var(--text-primary)] font-bold">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Unlocked & Claimed</span>
                   </div>
@@ -666,9 +700,9 @@ export const Achievements = () => {
                     <span className="text-[var(--text-secondary)] font-medium">
                       Current Progress ({selectedAchievement.currentValue || 0} / {selectedAchievement.target} {selectedAchievement.unit || ''})
                     </span>
-                    <span className="text-purple-300 font-bold">{selectedAchievement.progress}%</span>
+                    <span className="text-[var(--text-primary)] font-bold">{selectedAchievement.progress}%</span>
                   </div>
-                  <ProgressBar value={selectedAchievement.progress} color="bg-purple-500" size="md" />
+                  <ProgressBar value={selectedAchievement.progress} color="bg-[var(--decor-tan)]" size="md" />
                 </div>
               )}
             </div>

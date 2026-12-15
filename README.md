@@ -1,8 +1,8 @@
-# Student OS 🚀
+# EUPRESIA 🚀
 
 > **Plan. Execute. Track. Compete. Improve.**
 
-Student OS is a student-focused productivity execution platform that unifies habit tracking, daily task planning, focus sessions, and transparent consistency analytics.
+EUPRESIA is a student-focused productivity execution platform that unifies habit tracking, daily task planning, focus sessions, and transparent consistency analytics.
 
 ## Business Model
 - **Pricing:** Freemium + prepaid access passes (1 Month: ₹99, 3 Months: ₹249, 6 Months: ₹449)
@@ -12,7 +12,7 @@ Student OS is a student-focused productivity execution platform that unifies hab
 
 ## Architecture Overview
 
-Student OS is split into cleanly separated frontend and backend environments:
+EUPRESIA is split into cleanly separated frontend and backend environments:
 
 ```
 student-os/

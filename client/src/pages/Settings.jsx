@@ -165,14 +165,14 @@ export const Settings = () => {
         key: order.keyId,
         amount: order.amount,
         currency: order.currency,
-        name: 'Student OS',
+        name: 'EUPRESIA',
         description: `${order.planName} (${order.durationDays} days)`,
         order_id: order.orderId,
         prefill: {
           name: authUser?.displayName || authUser?.username || '',
           email: authUser?.email || ''
         },
-        theme: { color: '#10B981' },
+        theme: { color: '#A58C69' },
         handler: async (response) => {
           try {
             await paymentsApi.verifyPayment({
@@ -182,7 +182,7 @@ export const Settings = () => {
             })
             setPaymentMessage({
               type: 'success',
-              text: `${order.planName} activated! Your Student OS Premium pass is now active.`
+              text: `${order.planName} activated! Your EUPRESIA Premium pass is now active.`
             })
             await loadSubscriptionData()
           } catch (verifyErr) {
@@ -278,7 +278,7 @@ export const Settings = () => {
     try {
       await usersApi.changePassword(passwordForm)
       setPasswordForm({ currentPassword: '', newPassword: '' })
-      setPasswordFeedback({ type: 'success', text: 'Password updated successfully.' })
+      setPasswordFeedback({ type: 'success', text: "Password updated. You're all set." })
     } catch (err) {
       setPasswordFeedback({
         type: 'error',
@@ -352,7 +352,7 @@ export const Settings = () => {
           degree: authUser?.degree || ''
         },
         localPreferences: settings,
-        note: 'Student OS Account Export'
+        note: 'EUPRESIA Account Export'
       }
 
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportPayload, null, 2))
@@ -362,7 +362,7 @@ export const Settings = () => {
       document.body.appendChild(downloadAnchor)
       downloadAnchor.click()
       downloadAnchor.remove()
-      triggerSuccess('Sample data archive exported successfully.')
+      triggerSuccess('Your account archive is ready.')
     }, 600)
   }
 
@@ -384,7 +384,7 @@ export const Settings = () => {
         <div>
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
             <Badge variant="emerald" size="sm">
-              <Sliders className="w-3 h-3 text-emerald-400" />
+              <Sliders className="w-3 h-3 text-[var(--text-primary)]" />
               Settings
             </Badge>
             <Badge variant="default" size="sm">
@@ -413,15 +413,15 @@ export const Settings = () => {
 
       {/* Local Feedback Banner */}
       {saveFeedback && (
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-150">
+        <div className="p-3 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-150">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
             <span className="font-semibold">{saveFeedback}</span>
           </div>
           <button
             type="button"
             onClick={() => setSaveFeedback('')}
-            className="text-emerald-400 hover:text-[var(--text-primary)] ml-2 text-xs"
+            className="text-[var(--text-primary)] hover:text-[var(--text-primary)] ml-2 text-xs"
           >
             ✕
           </button>
@@ -440,7 +440,7 @@ export const Settings = () => {
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
               }`}
             >
@@ -458,7 +458,7 @@ export const Settings = () => {
         <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
           <div className="border-b border-[var(--border-default)] pb-4">
             <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Globe className="w-4 h-4 text-emerald-400" />
+              <Globe className="w-4 h-4 text-[var(--text-primary)]" />
               Account & Regional Preferences
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -471,13 +471,13 @@ export const Settings = () => {
               {/* Timezone */}
               <div>
                 <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                  <Clock className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                   Timezone Anchor
                 </label>
                 <select
                   value={settings.timezone}
                   onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 >
                   <option value="Asia/Kolkata">Asia/Kolkata (IST, UTC+05:30) [Default]</option>
                   <option value="America/New_York">America/New_York (EST, UTC-05:00)</option>
@@ -494,13 +494,13 @@ export const Settings = () => {
               {/* Date Format */}
               <div>
                 <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                  <Calendar className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                   Date Format
                 </label>
                 <select
                   value={settings.dateFormat}
                   onChange={(e) => setSettings({ ...settings, dateFormat: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 >
                   <option value="YYYY-MM-DD">YYYY-MM-DD (ISO 8601 • 2026-11-06)</option>
                   <option value="DD/MM/YYYY">DD/MM/YYYY (UK / India • 06/11/2026)</option>
@@ -519,7 +519,7 @@ export const Settings = () => {
                 <select
                   value={settings.weekStartsOn}
                   onChange={(e) => setSettings({ ...settings, weekStartsOn: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 >
                   <option value="Monday">Monday (Academic Standard)</option>
                   <option value="Sunday">Sunday</option>
@@ -538,7 +538,7 @@ export const Settings = () => {
                 <select
                   value={settings.language}
                   onChange={(e) => setSettings({ ...settings, language: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 >
                   <option value="en-US">English (Academic Standard)</option>
                 </select>
@@ -567,7 +567,7 @@ export const Settings = () => {
         <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
           <div className="border-b border-[var(--border-default)] pb-4">
             <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Palette className="w-4 h-4 text-[var(--accent-emerald)]" />
+              <Palette className="w-4 h-4 text-[var(--accent-primary)]" />
               Appearance & Theme
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -585,20 +585,20 @@ export const Settings = () => {
                   {
                     id: 'light',
                     title: 'Light Mode',
-                    desc: 'Clean #F5F5F7 canvas with crisp #FFFFFF surfaces for daytime clarity.',
-                    swatches: ['bg-[#F5F5F7]', 'bg-[#FFFFFF]', 'bg-[#10B981]']
+                    desc: 'Soft beige (#E9E2D5) canvas with warm ivory (#F8F5EF) panels and muted taupe (#A58C69) accents.',
+                    swatches: ['bg-[#E9E2D5]', 'bg-[#F8F5EF]', 'bg-[#A58C69]']
                   },
                   {
                     id: 'dark',
                     title: 'Dark Mode',
-                    desc: 'Calm #111113 canvas with #1C1C1E surfaces for low-light focus.',
-                    swatches: ['bg-[#111113]', 'bg-[#1C1C1E]', 'bg-[#10B981]']
+                    desc: 'Warm dark beige (#24201B) canvas with taupe (#2F2A23) panels and sand (#C4AE8D) accents.',
+                    swatches: ['bg-[#24201B]', 'bg-[#2F2A23]', 'bg-[#C4AE8D]']
                   },
                   {
                     id: 'system',
                     title: 'System Auto',
-                    desc: 'Automatically matches your macOS, Windows, or mobile appearance.',
-                    swatches: ['bg-[#F5F5F7]', 'bg-[#1C1C1E]', 'bg-[#0A84FF]']
+                    desc: 'Automatically switches between Light and Dark beige themes.',
+                    swatches: ['bg-[#E9E2D5]', 'bg-[#24201B]', 'bg-[#C4AE8D]']
                   }
                 ].map((opt) => {
                   const active = themeMode === opt.id
@@ -612,7 +612,7 @@ export const Settings = () => {
                       }}
                       className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                         active
-                          ? 'border-emerald-500 bg-[var(--accent-emerald-soft)]/50'
+                          ? 'border-[var(--border-active)] bg-[var(--bg-cream)]'
                           : 'border-[var(--border-default)] bg-[var(--bg-secondary)] hover:border-[var(--border-active)]'
                       }`}
                     >
@@ -620,7 +620,7 @@ export const Settings = () => {
                         <span className="font-semibold text-sm text-[var(--text-primary)]">
                           {opt.title}
                         </span>
-                        {active && <Badge variant="emerald" size="sm">Active</Badge>}
+                        {active && <Badge variant="brown" size="sm">Active</Badge>}
                       </div>
                       <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                         {opt.desc}
@@ -646,10 +646,10 @@ export const Settings = () => {
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 {[
-                  { id: 'emerald', label: 'Emerald (Productivity)', color: 'bg-emerald-500' },
-                  { id: 'purple', label: 'Purple (Deep Focus)', color: 'bg-purple-500' },
-                  { id: 'blue', label: 'Ocean (Calm)', color: 'bg-blue-500' },
-                  { id: 'amber', label: 'Amber (Energy)', color: 'bg-amber-500' }
+                  { id: 'emerald', label: 'Emerald (Productivity)', color: 'bg-[var(--accent-primary)]' },
+                  { id: 'purple', label: 'Purple (Deep Focus)', color: 'bg-[var(--decor-tan)]' },
+                  { id: 'blue', label: 'Ocean (Calm)', color: 'bg-[var(--decor-tan)]' },
+                  { id: 'amber', label: 'Amber (Energy)', color: 'bg-[var(--decor-tan)]' }
                 ].map((item) => {
                   const isSelected = settings.accentColor === item.id
                   return (
@@ -662,13 +662,13 @@ export const Settings = () => {
                       }}
                       className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
                         isSelected
-                          ? 'border-emerald-500/80 bg-[var(--bg-secondary)] text-[var(--text-primary)]'
+                          ? 'border-[var(--border-default)] bg-[var(--bg-secondary)] text-[var(--text-primary)]'
                           : 'border-[var(--border-default)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                       }`}
                     >
                       <span className={`w-3 h-3 rounded-full ${item.color}`} />
                       <span>{item.label}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--text-primary)]" />}
                     </button>
                   )
                 })}
@@ -685,7 +685,7 @@ export const Settings = () => {
         <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
           <div className="border-b border-[var(--border-default)] pb-4">
             <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Bell className="w-4 h-4 text-emerald-400" />
+              <Bell className="w-4 h-4 text-[var(--text-primary)]" />
               Notifications & Study Reminders
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -711,7 +711,7 @@ export const Settings = () => {
                         setSettings({ ...settings, dailyReminderTime: e.target.value })
                         triggerSuccess(`Daily reminder time set to ${e.target.value}`)
                       }}
-                      className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                      className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                     />
                   </div>
                 )}
@@ -719,12 +719,12 @@ export const Settings = () => {
               <button
                 type="button"
                 onClick={() => handleToggleNotification('dailyHabitReminder')}
-                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.dailyHabitReminder ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                  settings.dailyHabitReminder ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                 }`}
               >
                 <span
-                  className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                  className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                     settings.dailyHabitReminder ? 'left-6' : 'left-1'
                   }`}
                 />
@@ -742,12 +742,12 @@ export const Settings = () => {
               <button
                 type="button"
                 onClick={() => handleToggleNotification('taskDueReminders')}
-                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.taskDueReminders ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                  settings.taskDueReminders ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                 }`}
               >
                 <span
-                  className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                  className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                     settings.taskDueReminders ? 'left-6' : 'left-1'
                   }`}
                 />
@@ -765,12 +765,12 @@ export const Settings = () => {
               <button
                 type="button"
                 onClick={() => handleToggleNotification('focusSessionAlerts')}
-                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.focusSessionAlerts ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                  settings.focusSessionAlerts ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                 }`}
               >
                 <span
-                  className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                  className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                     settings.focusSessionAlerts ? 'left-6' : 'left-1'
                   }`}
                 />
@@ -788,12 +788,12 @@ export const Settings = () => {
               <button
                 type="button"
                 onClick={() => handleToggleNotification('weeklyProductivitySummary')}
-                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.weeklyProductivitySummary ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                  settings.weeklyProductivitySummary ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                 }`}
               >
                 <span
-                  className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                  className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                     settings.weeklyProductivitySummary ? 'left-6' : 'left-1'
                   }`}
                 />
@@ -811,12 +811,12 @@ export const Settings = () => {
               <button
                 type="button"
                 onClick={() => handleToggleNotification('achievementAlerts')}
-                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.achievementAlerts ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                  settings.achievementAlerts ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                 }`}
               >
                 <span
-                  className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                  className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                     settings.achievementAlerts ? 'left-6' : 'left-1'
                   }`}
                 />
@@ -833,7 +833,7 @@ export const Settings = () => {
         <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
           <div className="border-b border-[var(--border-default)] pb-4">
             <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Shield className="w-4 h-4 text-emerald-400" />
+              <Shield className="w-4 h-4 text-[var(--text-primary)]" />
               Privacy & Social Visibility
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -872,13 +872,13 @@ export const Settings = () => {
                       onClick={() => handleUpdateVisibility(item.id, item.title)}
                       className={`p-4 rounded-xl border cursor-pointer select-none transition-all ${
                         isSelected
-                          ? 'bg-emerald-500/10 border-emerald-500/50 text-[var(--text-primary)]'
+                          ? 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
                           : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
                         <span className="font-bold text-xs text-[var(--text-primary)]">{item.title}</span>
-                        {isSelected && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                        {isSelected && <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)]" />}
                       </div>
                       <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{item.desc}</p>
                     </div>
@@ -898,12 +898,12 @@ export const Settings = () => {
               <button
                 type="button"
                 onClick={handleToggleLeaderboardOptIn}
-                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                  settings.showOnLeaderboard ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                  settings.showOnLeaderboard ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                 }`}
               >
                 <span
-                  className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                  className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                     settings.showOnLeaderboard ? 'left-6' : 'left-1'
                   }`}
                 />
@@ -912,11 +912,11 @@ export const Settings = () => {
 
             {/* Privacy Guarantee Banner */}
             <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)] flex items-start gap-3">
-              <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <Shield className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" />
               <div>
                 <span className="font-semibold text-[var(--text-primary)]">Strict Data Boundary: </span>
                 <span>
-                  Student OS never exposes individual habit titles (e.g. &quot;LeetCode 215&quot;), task descriptions, journal notes, or detailed focus timestamps to other students.
+                  EUPRESIA never exposes individual habit titles (e.g. &quot;LeetCode 215&quot;), task descriptions, journal notes, or detailed focus timestamps to other students.
                 </span>
               </div>
             </div>
@@ -931,7 +931,7 @@ export const Settings = () => {
         <Card className="p-6 space-y-6 bg-[var(--bg-surface)] border-[var(--border-default)]">
           <div className="border-b border-[var(--border-default)] pb-4">
             <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Timer className="w-4 h-4 text-emerald-400" />
+              <Timer className="w-4 h-4 text-[var(--text-primary)]" />
               Focus Mode Timer Presets
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -952,7 +952,7 @@ export const Settings = () => {
                   max="120"
                   value={settings.focusDurationMinutes}
                   onChange={(e) => setSettings({ ...settings, focusDurationMinutes: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 />
                 <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Recommended: 25 mins (Pomodoro) or 50 mins (Deep Work).
@@ -970,7 +970,7 @@ export const Settings = () => {
                   max="30"
                   value={settings.shortBreakMinutes}
                   onChange={(e) => setSettings({ ...settings, shortBreakMinutes: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 />
                 <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Recommended: 5 mins after standard focus sprint.
@@ -988,7 +988,7 @@ export const Settings = () => {
                   max="60"
                   value={settings.longBreakMinutes}
                   onChange={(e) => setSettings({ ...settings, longBreakMinutes: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 />
                 <span className="text-[11px] text-[var(--text-secondary)] mt-1 block">
                   Recommended: 15–20 mins for full recovery.
@@ -1003,7 +1003,7 @@ export const Settings = () => {
                 <select
                   value={settings.longBreakInterval}
                   onChange={(e) => setSettings({ ...settings, longBreakInterval: Number(e.target.value) })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 >
                   <option value={2}>Every 2 sessions</option>
                   <option value={3}>Every 3 sessions</option>
@@ -1026,12 +1026,12 @@ export const Settings = () => {
                 <button
                   type="button"
                   onClick={() => setSettings({ ...settings, autoStartBreaks: !settings.autoStartBreaks })}
-                  className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                    settings.autoStartBreaks ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                  className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                    settings.autoStartBreaks ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                   }`}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                       settings.autoStartBreaks ? 'left-6' : 'left-1'
                     }`}
                   />
@@ -1046,12 +1046,12 @@ export const Settings = () => {
                 <button
                   type="button"
                   onClick={() => setSettings({ ...settings, soundAlerts: !settings.soundAlerts })}
-                  className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none ${
-                    settings.soundAlerts ? 'bg-emerald-500' : 'bg-[var(--bg-secondary)]'
+                  className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                    settings.soundAlerts ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                   }`}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-[#F8F5EF] shadow-xs absolute top-1 transition-transform ${
                       settings.soundAlerts ? 'left-6' : 'left-1'
                     }`}
                   />
@@ -1080,7 +1080,7 @@ export const Settings = () => {
           <div
             className={`p-6 rounded-2xl border relative overflow-hidden ${
               entitlement?.isPremium
-                ? 'bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-950 border-emerald-500/30'
+                ? 'bg-[var(--bg-cream)] border-[var(--border-default)]'
                 : 'bg-[var(--bg-surface)] border-[var(--border-default)]'
             }`}
           >
@@ -1106,7 +1106,7 @@ export const Settings = () => {
                 </p>
               </div>
               <div className="text-right sm:self-center shrink-0">
-                <span className="text-2xl font-black text-emerald-400">
+                <span className="text-2xl font-black text-[var(--text-primary)]">
                   {entitlement?.isPremium ? entitlement.daysRemaining : 'Free'}
                 </span>
                 <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] font-semibold">
@@ -1120,10 +1120,10 @@ export const Settings = () => {
             <div
               className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
                 paymentMessage.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  ? 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
                   : paymentMessage.type === 'error'
-                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                  : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                  ? 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)]'
               }`}
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1136,14 +1136,14 @@ export const Settings = () => {
             <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
               <div>
                 <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-emerald-400" />
-                  Prepaid Student OS Passes
+                  <CreditCard className="w-4 h-4 text-[var(--text-primary)]" />
+                  Prepaid EUPRESIA Passes
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   One-time INR passes with zero recurring auto-debit surprises.
                 </p>
               </div>
-              {billingLoading && <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />}
+              {billingLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--text-primary)]" />}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1154,7 +1154,7 @@ export const Settings = () => {
                     key={plan.planCode}
                     className={`p-4 rounded-xl border flex flex-col justify-between ${
                       plan.isPopular
-                        ? 'bg-emerald-500/5 border-emerald-500/40'
+                        ? 'bg-[var(--bg-cream)] border-[var(--border-default)]'
                         : 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
                     }`}
                   >
@@ -1172,7 +1172,7 @@ export const Settings = () => {
                       <ul className="mt-3 space-y-1.5 text-[11px] text-[var(--text-primary)]">
                         {plan.features.map((feat) => (
                           <li key={feat} className="flex items-center gap-1.5">
-                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
                             <span>{feat}</span>
                           </li>
                         ))}
@@ -1243,7 +1243,7 @@ export const Settings = () => {
 
               <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
                 <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Session Origin</span>
-                <p className="text-emerald-400 font-bold mt-0.5">HttpOnly Cookie Session</p>
+                <p className="text-[var(--text-primary)] font-bold mt-0.5">HttpOnly Cookie Session</p>
                 <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">MongoDB-backed • Server-verified</p>
               </div>
             </div>
@@ -1266,7 +1266,7 @@ export const Settings = () => {
                 icon={LogOut}
                 disabled={isLoggingOut}
                 onClick={handleSignOut}
-                className="w-full sm:w-auto text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+                className="w-full sm:w-auto text-[var(--text-primary)] border-[var(--border-default)] hover:bg-[var(--bg-secondary)]"
               >
                 {isLoggingOut ? 'Signing Out...' : 'Sign Out'}
               </Button>
@@ -1282,7 +1282,7 @@ export const Settings = () => {
               </p>
             </div>
             {passwordFeedback.text && (
-              <p className={`text-xs ${passwordFeedback.type === 'success' ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <p className={`text-xs ${passwordFeedback.type === 'success' ? 'text-[var(--text-primary)]' : 'text-[var(--text-primary)]'}`}>
                 {passwordFeedback.text}
               </p>
             )}
@@ -1294,7 +1294,7 @@ export const Settings = () => {
                   required
                   value={passwordForm.currentPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 />
               </div>
               <div>
@@ -1305,7 +1305,7 @@ export const Settings = () => {
                   minLength={8}
                   value={passwordForm.newPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 />
               </div>
               <Button type="submit" variant="secondary" size="sm" disabled={passwordBusy}>
@@ -1315,14 +1315,14 @@ export const Settings = () => {
           </Card>
 
           {/* Account Deactivation */}
-          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border border-rose-500/20">
+          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border border-[var(--border-default)]">
             <div className="border-b border-[var(--border-default)] pb-3">
-              <h2 className="text-base font-bold text-rose-400">Deactivate Account</h2>
+              <h2 className="text-base font-bold text-[var(--text-primary)]">Deactivate Account</h2>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 Deactivating disables login and hides your profile while preserving audit integrity. Enter your password to confirm.
               </p>
             </div>
-            {deactivateError && <p className="text-xs text-rose-400">{deactivateError}</p>}
+            {deactivateError && <p className="text-xs text-[var(--text-primary)]">{deactivateError}</p>}
             <form onSubmit={handleDeactivateAccount} className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
               <div className="flex-1">
                 <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Confirm Password</label>
@@ -1332,7 +1332,7 @@ export const Settings = () => {
                   value={deactivatePassword}
                   onChange={(e) => setDeactivatePassword(e.target.value)}
                   placeholder="Enter your current password"
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-rose-500"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                 />
               </div>
               <Button type="submit" variant="danger" size="sm" disabled={deactivateBusy || !deactivatePassword}>

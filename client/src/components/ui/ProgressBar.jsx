@@ -1,12 +1,9 @@
 import React from 'react'
 
-/**
- * ProgressBar Component — Minimal Linear Progress Indicator
- */
 export const ProgressBar = ({
   value = 0,
   max = 100,
-  color = 'bg-[#10B981]',
+  color = 'bg-[var(--accent-primary)]',
   height = 'h-1.5',
   showLabel = false,
   label = '',

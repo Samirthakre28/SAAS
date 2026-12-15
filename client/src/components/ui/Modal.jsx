@@ -1,9 +1,6 @@
 import React, { useEffect } from 'react'
 import { X } from 'lucide-react'
 
-/**
- * Modal Component — Accessible Dialog Overlay
- */
 export const Modal = ({
   isOpen,
   onClose,
@@ -35,16 +32,16 @@ export const Modal = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-150"
     >
       <div
-        className="fixed inset-0 bg-black/40 dark:bg-black/65 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-[#514638]/30 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
       <div
         style={{ boxShadow: 'var(--shadow-modal)' }}
-        className={`relative w-full ${maxWidth} bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl overflow-hidden z-10 transition-all`}
+        className={`relative w-full ${maxWidth} bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-3xl overflow-hidden z-10 transition-all`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--border-default)] bg-[var(--bg-secondary)]/45">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/55">
           <div>
             <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight">
               {title}
@@ -55,13 +52,13 @@ export const Modal = ({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)]/50 cursor-pointer"
+            className="p-1.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-active)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 max-h-[80vh] overflow-y-auto text-[var(--text-primary)]">
+        <div className="p-6 max-h-[80vh] overflow-y-auto text-[var(--text-primary)]">
           {children}
         </div>
       </div>

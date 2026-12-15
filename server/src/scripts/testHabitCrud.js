@@ -1,5 +1,5 @@
 /**
- * Student OS — Phase 3 Step 3: Habit CRUD Service & API Integration Tests
+ * EUPRESIA — Phase 3 Step 3: Habit CRUD Service & API Integration Tests
  *
  * Exercises real Express routes, auth middleware, validators, services,
  * and MongoDB persistence using two isolated synthetic users.

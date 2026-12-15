@@ -23,7 +23,7 @@ export const requirePremium = async (req, res, next) => {
     if (!entitlement.isPremium) {
       return next(
         new AppError(
-          'An active Student OS Premium pass is required for this feature.',
+          'An active EUPRESIA Premium pass is required for this feature.',
           403,
           'PREMIUM_REQUIRED'
         )

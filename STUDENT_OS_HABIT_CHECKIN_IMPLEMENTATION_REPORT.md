@@ -1,4 +1,4 @@
-# Student OS — Phase 3, Step 4: Habit Check-in, Undo, Streak & XP Engine Report
+# EUPRESIA — Phase 3, Step 4: Habit Check-in, Undo, Streak & XP Engine Report
 
 **Date:** December 12, 2026  
 **Scope:** Backend check-in, edit, undo, logs, and streak/stats endpoints with idempotent `HabitLog`, `ActivityEvent`, and `XpLedger` synchronization.

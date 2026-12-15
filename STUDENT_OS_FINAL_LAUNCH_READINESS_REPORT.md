@@ -1,4 +1,4 @@
-# Student OS — Final Hardening, Deployment & Launch Readiness Report
+# EUPRESIA — Final Hardening, Deployment & Launch Readiness Report
 
 **Date:** 2026-12-12  
 **Milestone:** 6 — Final Hardening, Deployment & Launch Readiness  

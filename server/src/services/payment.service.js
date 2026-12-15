@@ -258,7 +258,7 @@ export const processRazorpayWebhook = async ({ rawBody, signature }) => {
 
   const payment = await Payment.findOne({ razorpayOrderId })
   if (!payment) {
-    return { received: true, processed: false, reason: 'Order not found in Student OS' }
+    return { received: true, processed: false, reason: 'Order not found in EUPRESIA' }
   }
 
   if (eventType === 'payment.captured' || eventType === 'order.paid') {

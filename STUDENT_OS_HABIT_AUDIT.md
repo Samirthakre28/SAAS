@@ -1,4 +1,4 @@
-# Student OS — Phase 3: Habit Engine Architecture Audit
+# EUPRESIA — Phase 3: Habit Engine Architecture Audit
 
 **Audit Date:** December 11, 2026  
 **Scope:** Read-only architectural, schema, and frontend audit of the Habit & HabitLog subsystem prior to Phase 3 implementation.  

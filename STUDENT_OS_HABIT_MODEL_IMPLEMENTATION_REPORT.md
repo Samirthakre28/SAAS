@@ -1,4 +1,4 @@
-# Student OS — Phase 3, Step 1: Habit Model Stabilization Report
+# EUPRESIA — Phase 3, Step 1: Habit Model Stabilization Report
 
 **Date:** December 12, 2026  
 **Scope:** Stabilize `Habit`, `HabitLog`, and `XpLedger` Mongoose models and verify `ActivityEvent` compatibility prior to building Habit Engine services and routes.

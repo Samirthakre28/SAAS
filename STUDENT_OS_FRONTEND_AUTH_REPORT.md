@@ -1,4 +1,4 @@
-# Student OS — Phase 2: Frontend Authentication Integration Report
+# EUPRESIA — Phase 2: Frontend Authentication Integration Report
 
 **Date:** December 11, 2026  
 **Scope:** React frontend integration with Express `/api/auth` endpoints using `HttpOnly` cookies (no UI redesign, no backend auth changes, no `localStorage`/`sessionStorage` JWT storage).
@@ -13,7 +13,7 @@
 | [`client/src/services/api.js`](file:///e:/SAAS/client/src/services/api.js) | Configured `API_BASE_URL` (`import.meta.env.VITE_API_URL \|\| '/api'`), `withCredentials: true`, consistent error normalization (`getApiErrorMessage`), and `authApi` (`register`, `login`, `logout`, `getMe`). |
 | [`client/src/context/AuthContext.jsx`](file:///e:/SAAS/client/src/context/AuthContext.jsx) | Implemented `GET /api/auth/me` session hydration on mount, `isLoading` state, `register`, `login`, `logout`, `checkAuth`, and `isAuthenticated: Boolean(user)`. |
 | [`client/src/components/ProtectedRoute.jsx`](file:///e:/SAAS/client/src/components/ProtectedRoute.jsx) | Removed the `isAuthenticated = true` placeholder bypass; added loading spinner while `isLoading` is true and `<Navigate to="/login" state={{ from: location }} replace />` for unauthenticated users. |
-| [`client/src/pages/Login.jsx`](file:///e:/SAAS/client/src/pages/Login.jsx) | Connected form submission to `useAuth().login()`, added `authError` banner, duplicate-submission guard, authenticated redirect, and preserved Student OS UI & forgot-password notice. |
+| [`client/src/pages/Login.jsx`](file:///e:/SAAS/client/src/pages/Login.jsx) | Connected form submission to `useAuth().login()`, added `authError` banner, duplicate-submission guard, authenticated redirect, and preserved EUPRESIA UI & forgot-password notice. |
 | [`client/src/pages/Register.jsx`](file:///e:/SAAS/client/src/pages/Register.jsx) | Connected form submission to `useAuth().register()` (mapping `name` $\rightarrow$ `displayName`), added `authError` banner, duplicate-submission guard, and post-registration redirect to `/overview`. |
 | [`client/src/layouts/AppLayout.jsx`](file:///e:/SAAS/client/src/layouts/AppLayout.jsx) | Replaced static `<Link to="/login">` Sign Out links in both desktop sidebar and mobile drawer with `handleLogout` calling `useAuth().logout()`. |
 | [`client/src/pages/Settings.jsx`](file:///e:/SAAS/client/src/pages/Settings.jsx) | Wired the Account & Session `Sign Out` button to `useAuth().logout()` and redirected to `/login`. |
@@ -27,7 +27,7 @@
    - On mount, `useEffect` calls `GET /api/auth/me` via `authApi.getMe()` with `withCredentials: true`.
    - If the backend returns `success: true` and `data.user`, `user` is populated; on `401` or network error, `user` remains `null`. `isLoading` transitions to `false` in `finally`.
 2. **Route Protection (`ProtectedRoute.jsx`):**
-   - While `isLoading` is `true`, renders a full-screen loading indicator (`Verifying Student OS session...`) so browser refreshes on protected routes do not prematurely redirect to `/login`.
+   - While `isLoading` is `true`, renders a full-screen loading indicator (`Verifying EUPRESIA session...`) so browser refreshes on protected routes do not prematurely redirect to `/login`.
    - Once `isLoading` is `false`, if `!isAuthenticated`, redirects to `/login` while preserving `state={{ from: location }}`.
 3. **Login & Register (`Login.jsx`, `Register.jsx`):**
    - Both pages redirect immediately to `/overview` (or `location.state.from.pathname` on Login) if `isAuthenticated` is already `true`.

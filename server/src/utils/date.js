@@ -1,5 +1,5 @@
 /**
- * Student OS — Timezone-Safe Calendar Date Utilities
+ * EUPRESIA — Timezone-Safe Calendar Date Utilities
  *
  * All habit, task, and activity dates are represented as local calendar dates
  * formatted `YYYY-MM-DD` in the user's configured IANA timezone.

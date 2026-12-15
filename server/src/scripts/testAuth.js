@@ -1,5 +1,5 @@
 /**
- * Student OS — Backend Authentication Test Suite
+ * EUPRESIA — Backend Authentication Test Suite
  * 
  * Verifies:
  * 1. Password validation, hashing, and bcrypt verification.
@@ -56,7 +56,7 @@ const assert = (condition, description) => {
 }
 
 const runTests = async () => {
-  console.log('🧪 Starting Student OS Authentication Test Suite...\n')
+  console.log('🧪 Starting EUPRESIA Authentication Test Suite...\n')
 
   // -------------------------------------------------------------
   // TEST GROUP 1: PASSWORD UTILITIES & SECURITY

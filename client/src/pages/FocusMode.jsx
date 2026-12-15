@@ -25,6 +25,8 @@ import { StatCard } from '../components/ui/StatCard.jsx'
 import { ProgressBar } from '../components/ui/ProgressBar.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import { focusApi, tasksApi, getApiErrorMessage } from '../services/api.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
 const PRESETS = [
   { id: 'pomodoro_25', label: 'Pomodoro', durationMinutes: 25, type: 'focus', icon: Brain },
@@ -38,6 +40,8 @@ const BREAK_PRESETS = [
 ]
 
 export const FocusMode = () => {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { requireAuthOrPrompt, consumePendingAction } = useGuestAuth()
   const [selectedPreset, setSelectedPreset] = useState(PRESETS[0])
   const [customMinutes, setCustomMinutes] = useState(30)
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false)
@@ -133,6 +137,16 @@ export const FocusMode = () => {
   }, [])
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setSessions([])
+      setStats({ todayMinutes: 0, todaySessions: 0, weeklyMinutes: 0, todayFocusXp: 0, dailyFocusXpCap: 60 })
+      setTasks([])
+      setActiveSession(null)
+      setPageError('')
+      setIsLoading(false)
+      return
+    }
     let isMounted = true
     const init = async () => {
       if (!isMounted) return
@@ -142,7 +156,12 @@ export const FocusMode = () => {
     return () => {
       isMounted = false
     }
-  }, [hydrateFromServer])
+  }, [isAuthLoading, isAuthenticated, hydrateFromServer])
+
+  useEffect(() => {
+    if (!isAuthenticated || isLoading) return
+    consumePendingAction('START_FOCUS')
+  }, [isAuthenticated, isLoading, consumePendingAction])
 
   // Manage Timer Interval
   useEffect(() => {
@@ -221,6 +240,16 @@ export const FocusMode = () => {
 
     if (activeSession) {
       setIsRunning((prev) => !prev)
+      return
+    }
+
+    if (
+      !requireAuthOrPrompt({
+        type: 'START_FOCUS',
+        route: '/focus',
+        label: 'start and save a focus session'
+      })
+    ) {
       return
     }
 
@@ -350,14 +379,14 @@ export const FocusMode = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider bg-[var(--bg-cream)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full">
               Pomodoro Engine
             </span>
             <span className="text-xs text-[var(--text-muted)]">Server-Verified Sessions</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">Focus Mode</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-            Build deep-work consistency through persisted, distraction-free study sessions.
+            Give this moment your full attention. Make room for deep work.
           </p>
         </div>
 
@@ -372,7 +401,7 @@ export const FocusMode = () => {
         >
           {soundEnabled ? (
             <>
-              <Volume2 className="w-4 h-4 text-emerald-400" />
+              <Volume2 className="w-4 h-4 text-[var(--text-primary)]" />
               <span>Chime: Active</span>
             </>
           ) : (
@@ -388,10 +417,10 @@ export const FocusMode = () => {
       {pageError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between gap-3"
+          className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
             <span>{pageError}</span>
           </div>
           <Button variant="ghost" size="xs" onClick={hydrateFromServer}>
@@ -401,11 +430,11 @@ export const FocusMode = () => {
       )}
 
       {lastXpEarned !== null && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
             <span>
-              Focus session saved!{' '}
+              Well spent.{' '}
               {lastXpEarned > 0
                 ? `+${lastXpEarned} XP awarded (${stats.todayXpEarned}/${stats.dailyXpCap} daily focus XP).`
                 : 'Daily focus XP cap reached or session under 5 minutes.'}
@@ -414,7 +443,7 @@ export const FocusMode = () => {
           <button
             type="button"
             onClick={() => setLastXpEarned(null)}
-            className="text-emerald-400 hover:text-[var(--text-primary)] text-xs"
+            className="text-[var(--text-primary)] hover:text-[var(--text-primary)] text-xs"
           >
             Dismiss
           </button>
@@ -428,21 +457,21 @@ export const FocusMode = () => {
           value={`${stats.todayMinutes}m`}
           subtitle="Total verified deep work"
           icon={Clock}
-          iconColor="text-emerald-400"
+          iconColor="text-[var(--text-primary)]"
         />
         <StatCard
           title="Completed Sessions"
           value={stats.todaySessionsCount}
           subtitle="Blocks logged today"
           icon={CheckCircle2}
-          iconColor="text-teal-400"
+          iconColor="text-[var(--text-primary)]"
         />
         <StatCard
           title="Daily Target"
           value={`${goalProgressPercentage}%`}
           subtitle={`${stats.todayMinutes}m of ${stats.targetMinutes}m goal`}
           icon={Target}
-          iconColor="text-blue-400"
+          iconColor="text-[var(--text-primary)]"
           change={goalProgressPercentage >= 100 ? 'Achieved' : 'In Progress'}
           changeType={goalProgressPercentage >= 100 ? 'positive' : 'neutral'}
         />
@@ -451,7 +480,7 @@ export const FocusMode = () => {
           value={`${stats.focusStreak}d`}
           subtitle="Consecutive active days"
           icon={Flame}
-          iconColor="text-amber-400"
+          iconColor="text-[var(--text-primary)]"
         />
       </div>
 
@@ -460,7 +489,7 @@ export const FocusMode = () => {
         <div className="flex-1">
           <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
             <span className="text-[var(--text-primary)]">Daily Study Target Completion</span>
-            <span className="text-emerald-400 font-bold font-mono tabular-nums">
+            <span className="text-[var(--text-primary)] font-bold font-mono tabular-nums">
               {stats.todayMinutes} / {stats.targetMinutes} mins
             </span>
           </div>
@@ -486,11 +515,11 @@ export const FocusMode = () => {
               onClick={() => handleSelectPreset(preset)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 isSelected
-                  ? 'bg-emerald-500 text-slate-950'
+                  ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)]'
                   : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
               }`}
             >
-              <PresetIcon className={`w-3.5 h-3.5 ${isSelected ? 'text-slate-950' : 'text-[var(--text-secondary)]'}`} />
+              <PresetIcon className={`w-3.5 h-3.5 ${isSelected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-secondary)]'}`} />
               <span>{displayLabel}</span>
             </button>
           )
@@ -504,7 +533,7 @@ export const FocusMode = () => {
             onClick={() => handleStartBreak(brk)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <Coffee className="w-3.5 h-3.5 text-amber-400" />
+            <Coffee className="w-3.5 h-3.5 text-[var(--text-primary)]" />
             <span>{brk.label}</span>
           </button>
         ))}
@@ -522,7 +551,7 @@ export const FocusMode = () => {
               value={sessionLabel}
               onChange={(e) => setSessionLabel(e.target.value)}
               placeholder="e.g. Chapter 4 Virtual Memory proofs..."
-              className="w-full text-center bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full text-center bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-default)] transition-colors"
             />
           </div>
 
@@ -531,7 +560,7 @@ export const FocusMode = () => {
               <select
                 value={selectedTaskId}
                 onChange={(e) => setSelectedTaskId(e.target.value)}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] cursor-pointer"
               >
                 <option value="">Optional: Link a pending planner task</option>
                 {pendingTasks.map((t) => (
@@ -554,7 +583,7 @@ export const FocusMode = () => {
               stroke="currentColor"
               strokeWidth={strokeWidth}
               fill="transparent"
-              className="text-slate-800/80"
+              className="text-[var(--text-secondary)]"
             />
             <circle
               cx="130"
@@ -566,12 +595,12 @@ export const FocusMode = () => {
               strokeDashoffset={strokeDashoffset}
               strokeLinecap="round"
               fill="transparent"
-              className="text-emerald-500 transition-all duration-1000 ease-linear"
+              className="text-[var(--text-primary)] transition-all duration-1000 ease-linear"
             />
           </svg>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 mb-2">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-primary)] bg-[var(--bg-cream)] px-2.5 py-0.5 rounded-full border border-[var(--border-default)] mb-2">
               {isBreakMode ? 'Rest Break' : activeSession ? 'Persisted Session' : selectedPreset.label}
             </span>
 
@@ -583,10 +612,10 @@ export const FocusMode = () => {
               <span
                 className={`w-2 h-2 rounded-full ${
                   isRunning
-                    ? 'bg-emerald-400 animate-pulse'
+                    ? 'bg-[var(--accent-primary)] animate-pulse'
                     : activeSession
-                    ? 'bg-amber-400'
-                    : 'bg-slate-500'
+                    ? 'bg-[var(--decor-tan)]'
+                    : 'bg-[var(--bg-secondary)]'
                 }`}
               />
               <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
@@ -642,7 +671,7 @@ export const FocusMode = () => {
               icon={Check}
               onClick={handleOpenFinishModal}
               disabled={isMutating}
-              className="border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
+              className="border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--bg-cream)]"
             >
               Complete Session
             </Button>
@@ -659,7 +688,7 @@ export const FocusMode = () => {
 
         {isLoading ? (
           <div className="py-10 flex items-center justify-center gap-2 text-[var(--text-secondary)] text-xs">
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-500" />
+            <Loader2 className="w-5 h-5 animate-spin text-[var(--text-primary)]" />
             <span>Loading session history...</span>
           </div>
         ) : recentSessions.length > 0 ? (
@@ -670,7 +699,7 @@ export const FocusMode = () => {
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3.5">
-                  <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
+                  <div className="p-2 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] text-[var(--text-primary)] shrink-0">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
@@ -713,14 +742,14 @@ export const FocusMode = () => {
       >
         <div className="space-y-4">
           {modalError && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
               <span>{modalError}</span>
             </div>
           )}
 
-          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center">
-            <span className="text-xs uppercase font-extrabold tracking-wider text-emerald-400">Elapsed Time</span>
+          <div className="p-4 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] text-center">
+            <span className="text-xs uppercase font-extrabold tracking-wider text-[var(--text-primary)]">Elapsed Time</span>
             <div className="text-3xl font-black text-[var(--text-primary)] mt-1 font-mono tabular-nums">
               {Math.floor(elapsedSecondsDisplay / 60)}m {elapsedSecondsDisplay % 60}s
             </div>
@@ -738,7 +767,7 @@ export const FocusMode = () => {
               value={sessionLabel}
               onChange={(e) => setSessionLabel(e.target.value)}
               placeholder="e.g. LeetCode Trees & Graphs"
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
             />
           </div>
 
@@ -771,7 +800,7 @@ export const FocusMode = () => {
               max="180"
               value={customMinutes}
               onChange={(e) => setCustomMinutes(e.target.value)}
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
             />
           </div>
 
@@ -783,7 +812,7 @@ export const FocusMode = () => {
                 onClick={() => setCustomMinutes(mins)}
                 className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                   Number(customMinutes) === mins
-                    ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                    ? 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
                     : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                 }`}
               >

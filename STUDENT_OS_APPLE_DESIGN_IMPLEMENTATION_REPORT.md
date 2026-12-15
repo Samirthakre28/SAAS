@@ -1,7 +1,7 @@
-# Student OS — Apple-Inspired Product Redesign Report
+# EUPRESIA — Apple-Inspired Product Redesign Report
 
 **Date:** 2026-12-15  
-**Design Identity:** **Student OS — Calm. Focused. Intentional.**  
+**Design Identity:** **EUPRESIA — Calm. Focused. Intentional.**  
 **Scope:** Centralized Light & Dark design system, shared components, layouts, and all frontend pages without modifying backend APIs, MongoDB models, or authentication logic.
 
 ---

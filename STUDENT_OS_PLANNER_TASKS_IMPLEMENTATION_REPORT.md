@@ -1,4 +1,4 @@
-# Student OS — Milestone 2: Daily Planner & Task Management Implementation Report
+# EUPRESIA — Milestone 2: Daily Planner & Task Management Implementation Report
 
 **Date:** December 12, 2026  
 **Scope:** Backend Task Management APIs (`POST/GET/PATCH/DELETE /api/tasks`, `/complete`, `/reopen`, `/stats`), +5 XP & `ActivityEvent` synchronization, and live `Planner.jsx` frontend integration.

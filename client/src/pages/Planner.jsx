@@ -25,6 +25,8 @@ import { Modal } from '../components/ui/Modal.jsx'
 import { StatCard } from '../components/ui/StatCard.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import { tasksApi, habitsApi, getApiErrorMessage } from '../services/api.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
 const CATEGORIES = [
   { id: 'all', label: 'All Categories' },
@@ -82,11 +84,11 @@ const buildWeekDays = (anchorDateStr, todayDateStr) => {
 const getPriorityConfig = (priority) => {
   switch (priority) {
     case 'urgent_important':
-      return { label: 'Urgent', badge: 'rose', bg: 'bg-rose-500/10', text: 'text-rose-400', border: 'border-rose-500/30' }
+      return { label: 'Urgent', badge: 'rose', bg: 'bg-[var(--bg-secondary)]', text: 'text-[var(--text-primary)]', border: 'border-[var(--border-default)]' }
     case 'high':
-      return { label: 'High', badge: 'amber', bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/30' }
+      return { label: 'High', badge: 'amber', bg: 'bg-[var(--bg-secondary)]', text: 'text-[var(--text-primary)]', border: 'border-[var(--border-default)]' }
     case 'medium':
-      return { label: 'Medium', badge: 'blue', bg: 'bg-blue-500/10', text: 'text-blue-400', border: 'border-blue-500/30' }
+      return { label: 'Medium', badge: 'blue', bg: 'bg-[var(--bg-secondary)]', text: 'text-[var(--text-primary)]', border: 'border-[var(--border-default)]' }
     case 'low':
       return { label: 'Low', badge: 'default', bg: 'bg-[var(--bg-secondary)]', text: 'text-[var(--text-secondary)]', border: 'border-[var(--border-default)]' }
     default:
@@ -110,6 +112,8 @@ const getCategoryBadgeVariant = (category) => {
 }
 
 export const Planner = () => {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { requireAuthOrPrompt, consumePendingAction } = useGuestAuth()
   const [tasks, setTasks] = useState([])
   const [habits, setHabits] = useState([])
   const [stats, setStats] = useState(null)
@@ -179,6 +183,20 @@ export const Planner = () => {
   }, [])
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      const localToday = new Date().toISOString().slice(0, 10)
+      setTasks([])
+      setStats(null)
+      setHabits([])
+      setTodayLocalDate(localToday)
+      setSelectedDate((prev) => prev || localToday)
+      setWeekAnchorDate((prev) => prev || localToday)
+      setPageError('')
+      setIsLoading(false)
+      return
+    }
+
     let isMounted = true
 
     const loadInitial = async () => {
@@ -216,7 +234,28 @@ export const Planner = () => {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [isAuthLoading, isAuthenticated])
+
+  useEffect(() => {
+    if (!isAuthenticated || isLoading) return
+    const pending = consumePendingAction('CREATE_TASK')
+    if (pending) {
+      setEditingTask(null)
+      setFormSubmitError('')
+      setFormData({
+        title: '',
+        notes: '',
+        scheduledDate: pending.payload?.scheduledDate || selectedDate || todayLocalDate || new Date().toISOString().slice(0, 10),
+        dueTime: '',
+        priority: 'medium',
+        category: 'study',
+        estimatedDurationMinutes: 30,
+        habitId: ''
+      })
+      setFormErrors({})
+      setIsModalOpen(true)
+    }
+  }, [isAuthenticated, isLoading, consumePendingAction, selectedDate, todayLocalDate])
 
   const setTaskMutating = (taskId, active) => {
     setMutatingTaskIds((prev) => {
@@ -321,6 +360,9 @@ export const Planner = () => {
 
   // Complete / Reopen Task
   const handleToggleTaskCompletion = async (task) => {
+    if (!requireAuthOrPrompt({ type: 'CREATE_TASK', route: '/planner', label: 'complete and save tasks' })) {
+      return
+    }
     if (mutatingTaskIds[task.id]) return
     setPageError('')
     setTaskMutating(task.id, true)
@@ -340,6 +382,16 @@ export const Planner = () => {
 
   // Open Add Task Modal
   const handleOpenAddModal = (dateToSchedule = selectedDate || todayLocalDate) => {
+    if (
+      !requireAuthOrPrompt({
+        type: 'CREATE_TASK',
+        route: '/planner',
+        label: 'add and save a task',
+        payload: { scheduledDate: dateToSchedule || todayLocalDate || '' }
+      })
+    ) {
+      return
+    }
     setEditingTask(null)
     setFormSubmitError('')
     setFormData({
@@ -358,6 +410,9 @@ export const Planner = () => {
 
   // Open Edit Task Modal
   const handleOpenEditModal = (task) => {
+    if (!requireAuthOrPrompt({ type: 'CREATE_TASK', route: '/planner', label: 'edit tasks' })) {
+      return
+    }
     setEditingTask(task)
     setFormSubmitError('')
     setFormData({
@@ -466,7 +521,7 @@ export const Planner = () => {
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">Daily Planner</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-            Prioritize high-impact deliverables, manage due dates, and clear daily bottlenecks.
+            Bring a little clarity to your day. One thing at a time.
           </p>
         </div>
         <Button
@@ -475,7 +530,7 @@ export const Planner = () => {
           onClick={() => handleOpenAddModal(selectedDate || todayLocalDate)}
           className="shrink-0"
         >
-          Add Task
+          Add task
         </Button>
       </div>
 
@@ -483,10 +538,10 @@ export const Planner = () => {
       {pageError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between gap-3"
+          className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
             <span>{pageError}</span>
           </div>
           <Button variant="ghost" size="xs" onClick={fetchPlannerData}>
@@ -502,21 +557,21 @@ export const Planner = () => {
           value={tasksDueTodayCount}
           subtitle={todayLocalDate ? `Scheduled for ${todayLocalDate}` : 'Current day'}
           icon={Calendar}
-          iconColor="text-emerald-400"
+          iconColor="text-[var(--text-primary)]"
         />
         <StatCard
           title="Completed Today"
           value={completedTodayCount}
           subtitle={`${Math.max(0, tasksDueTodayCount - completedTodayCount)} pending`}
           icon={CheckCircle2}
-          iconColor="text-teal-400"
+          iconColor="text-[var(--text-primary)]"
         />
         <StatCard
           title="Overdue Tasks"
           value={overdueTasksCount}
           subtitle={overdueTasksCount > 0 ? 'Requires attention' : 'All up to date'}
           icon={AlertTriangle}
-          iconColor={overdueTasksCount > 0 ? 'text-rose-400' : 'text-[var(--text-muted)]'}
+          iconColor={overdueTasksCount > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}
           change={overdueTasksCount > 0 ? 'Urgent' : 'Clear'}
           changeType={overdueTasksCount > 0 ? 'negative' : 'positive'}
         />
@@ -525,7 +580,7 @@ export const Planner = () => {
           value={`${todayCompletionRate}%`}
           subtitle="Today's task factor"
           icon={Target}
-          iconColor="text-blue-400"
+          iconColor="text-[var(--text-primary)]"
           change={todayCompletionRate >= 75 ? 'On Track' : 'In Progress'}
           changeType={todayCompletionRate >= 75 ? 'positive' : 'neutral'}
         />
@@ -533,17 +588,17 @@ export const Planner = () => {
 
       {/* Overdue Warning Alert Banner */}
       {overdueTasksCount > 0 && activeSection !== 'overdue' && (
-        <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
-            <p className="text-xs text-rose-300">
+            <AlertCircle className="w-5 h-5 text-[var(--text-primary)] shrink-0" />
+            <p className="text-xs text-[var(--text-primary)]">
               You have <strong className="font-bold text-[var(--text-primary)]">{overdueTasksCount} overdue task{overdueTasksCount > 1 ? 's' : ''}</strong> from past days. Clear them to protect your productivity score.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setActiveSection('overdue')}
-            className="text-xs font-bold text-rose-400 hover:text-rose-300 underline underline-offset-2 self-start sm:self-auto cursor-pointer"
+            className="text-xs font-bold text-[var(--text-primary)] hover:text-[var(--text-primary)] underline underline-offset-2 self-start sm:self-auto cursor-pointer"
           >
             Review Overdue ({overdueTasksCount})
           </button>
@@ -554,10 +609,10 @@ export const Planner = () => {
       <Card className="p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-emerald-400" />
+            <Calendar className="w-4 h-4 text-[var(--text-primary)]" />
             <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">Week Navigator</span>
             {selectedDate && selectedDate !== todayLocalDate && (
-              <span className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md font-semibold font-mono tabular-nums">
+              <span className="text-[11px] text-[var(--text-primary)] bg-[var(--bg-secondary)] border border-[var(--border-default)] px-2 py-0.5 rounded-md font-semibold font-mono tabular-nums">
                 Viewing {selectedDate}
               </span>
             )}
@@ -580,7 +635,7 @@ export const Planner = () => {
               }}
               className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                 selectedDate === todayLocalDate
-                  ? 'text-emerald-400 bg-emerald-500/10'
+                  ? 'text-[var(--text-primary)] bg-[var(--bg-cream)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-secondary)]'
               }`}
             >
@@ -615,25 +670,25 @@ export const Planner = () => {
                 }}
                 className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-500 font-bold'
+                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] border-[var(--border-default)] font-bold'
                     : day.isToday
-                    ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                    ? 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
                     : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className={`text-[10px] uppercase font-semibold ${isSelected ? 'text-slate-950' : 'text-[var(--text-muted)]'}`}>
+                <span className={`text-[10px] uppercase font-semibold ${isSelected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}`}>
                   {day.dayShort}
                 </span>
-                <span className={`text-sm sm:text-base font-extrabold my-0.5 font-mono tabular-nums ${isSelected ? 'text-slate-950' : 'text-[var(--text-primary)]'}`}>
+                <span className={`text-sm sm:text-base font-extrabold my-0.5 font-mono tabular-nums ${isSelected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>
                   {day.dayNumber}
                 </span>
 
                 <div className="flex items-center gap-1 h-2 mt-0.5">
                   {dayTasks.length > 0 ? (
                     hasPending ? (
-                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--bg-secondary)]' : 'bg-emerald-400'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--bg-secondary)]' : 'bg-[var(--accent-primary)]'}`} />
                     ) : (
-                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--bg-secondary)]' : 'bg-slate-600'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[var(--bg-secondary)]' : 'bg-[var(--bg-secondary)]'}`} />
                     )
                   ) : (
                     <span className="w-1.5 h-1.5" />
@@ -688,7 +743,7 @@ export const Planner = () => {
               onClick={() => setActiveSection(tab.id)}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
               }`}
             >
@@ -696,9 +751,9 @@ export const Planner = () => {
               <span
                 className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold font-mono tabular-nums ${
                   tab.isAlert
-                    ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                    ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-default)]'
                     : isActive
-                    ? 'bg-emerald-500/20 text-emerald-300'
+                    ? 'bg-[var(--bg-cream)] text-[var(--text-primary)]'
                     : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -718,7 +773,7 @@ export const Planner = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search deliverables, notes, or linked habits..."
-            className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
+            className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-default)] transition-colors"
           />
           {searchQuery && (
             <button
@@ -735,7 +790,7 @@ export const Planner = () => {
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] cursor-pointer"
           >
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
@@ -747,7 +802,7 @@ export const Planner = () => {
           <select
             value={selectedPriority}
             onChange={(e) => setSelectedPriority(e.target.value)}
-            className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] cursor-pointer"
           >
             {PRIORITIES.map((p) => (
               <option key={p.id} value={p.id}>
@@ -775,8 +830,8 @@ export const Planner = () => {
       {/* 6. Loading / Task List / Empty State */}
       {isLoading ? (
         <div className="py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
-          <Loader2 className="w-7 h-7 animate-spin text-emerald-500" />
-          <p className="text-xs font-medium">Loading your planner tasks...</p>
+          <Loader2 className="w-7 h-7 animate-spin text-[var(--text-primary)]" />
+          <p className="text-xs font-medium">Getting things ready...</p>
         </div>
       ) : visibleTasks.length > 0 ? (
         <div className="space-y-3">
@@ -794,7 +849,7 @@ export const Planner = () => {
                   isCompleted
                     ? 'opacity-75'
                     : isOverdue
-                    ? 'bg-rose-950/15 border-rose-500/30 hover:border-rose-500/50'
+                    ? 'bg-[var(--bg-secondary)] border-[var(--border-default)] hover:border-[var(--border-default)]'
                     : ''
                 }`}
               >
@@ -806,14 +861,14 @@ export const Planner = () => {
                     title={isCompleted ? 'Reopen task' : 'Complete task'}
                     className={`mt-0.5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${
                       isCompleted
-                        ? 'text-emerald-400 hover:text-emerald-300'
-                        : 'text-[var(--text-muted)] hover:text-emerald-400'
+                        ? 'text-[var(--text-primary)] hover:text-[var(--text-primary)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {isMutating ? (
-                      <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
+                      <Loader2 className="w-5 h-5 animate-spin text-[var(--text-primary)]" />
                     ) : isCompleted ? (
-                      <CheckCircle2 className="w-5 h-5 fill-emerald-500/10 stroke-[2.5]" />
+                      <CheckCircle2 className="w-5 h-5 fill-[var(--decor-gold)]/10 stroke-[2.5]" />
                     ) : (
                       <Circle className="w-5 h-5 stroke-[2]" />
                     )}
@@ -829,7 +884,7 @@ export const Planner = () => {
                         {task.title}
                       </h3>
                       {isOverdue && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0 font-mono tabular-nums">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-default)] shrink-0 font-mono tabular-nums">
                           Overdue ({task.scheduledDate})
                         </span>
                       )}
@@ -858,7 +913,7 @@ export const Planner = () => {
                       {task.dueTime && (
                         <span
                           className={`flex items-center gap-1 text-[11px] font-semibold font-mono tabular-nums ${
-                            isOverdue ? 'text-rose-400 font-bold' : 'text-amber-400'
+                            isOverdue ? 'text-[var(--text-primary)] font-bold' : 'text-[var(--text-primary)]'
                           }`}
                         >
                           <Clock className="w-3.5 h-3.5" />
@@ -874,8 +929,8 @@ export const Planner = () => {
                       )}
 
                       {linkedHabitTitle && (
-                        <span className="flex items-center gap-1 text-[11px] text-emerald-400/90 bg-emerald-500/5 px-2 py-0.5 rounded border border-emerald-500/15 max-w-xs truncate">
-                          <Flame className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="flex items-center gap-1 text-[11px] text-[var(--text-primary)] bg-[var(--bg-cream)] px-2 py-0.5 rounded border border-[var(--border-default)] max-w-xs truncate">
+                          <Flame className="w-3 h-3 text-[var(--text-primary)] shrink-0" />
                           <span className="truncate">{linkedHabitTitle}</span>
                         </span>
                       )}
@@ -898,7 +953,7 @@ export const Planner = () => {
                     disabled={isMutating}
                     onClick={() => setTaskToDelete(task)}
                     title="Delete task"
-                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer disabled:opacity-40"
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer disabled:opacity-40"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -960,15 +1015,15 @@ export const Planner = () => {
       >
         <form onSubmit={handleSaveTask} className="space-y-4">
           {formSubmitError && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
               <span>{formSubmitError}</span>
             </div>
           )}
 
           <div>
             <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
-              Task Title <span className="text-rose-400">*</span>
+              Task Title <span className="text-[var(--text-primary)]">*</span>
             </label>
             <input
               type="text"
@@ -979,11 +1034,11 @@ export const Planner = () => {
                 if (formErrors.title) setFormErrors({ ...formErrors, title: null })
               }}
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
-                formErrors.title ? 'border-rose-500 focus:border-rose-500' : 'border-[var(--border-default)] focus:border-emerald-500'
+                formErrors.title ? 'border-[var(--border-default)] focus:border-[var(--border-default)]' : 'border-[var(--border-default)] focus:border-[var(--border-default)]'
               }`}
             />
             {formErrors.title && (
-              <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1">
+              <p className="text-[11px] text-[var(--text-primary)] mt-1 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3" />
                 <span>{formErrors.title}</span>
               </p>
@@ -997,14 +1052,14 @@ export const Planner = () => {
               placeholder="Key submission guidelines, lecture slide links, or problem indices"
               value={formData.notes}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-default)] transition-colors"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
-                Due Date <span className="text-rose-400">*</span>
+                Due Date <span className="text-[var(--text-primary)]">*</span>
               </label>
               <input
                 type="date"
@@ -1014,11 +1069,11 @@ export const Planner = () => {
                   if (formErrors.scheduledDate) setFormErrors({ ...formErrors, scheduledDate: null })
                 }}
                 className={`w-full bg-[var(--bg-secondary)] border rounded-xl px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none ${
-                  formErrors.scheduledDate ? 'border-rose-500' : 'border-[var(--border-default)] focus:border-emerald-500'
+                  formErrors.scheduledDate ? 'border-[var(--border-default)]' : 'border-[var(--border-default)] focus:border-[var(--border-default)]'
                 }`}
               />
               {formErrors.scheduledDate && (
-                <p className="text-[11px] text-rose-400 mt-1">{formErrors.scheduledDate}</p>
+                <p className="text-[11px] text-[var(--text-primary)] mt-1">{formErrors.scheduledDate}</p>
               )}
             </div>
 
@@ -1028,7 +1083,7 @@ export const Planner = () => {
                 type="time"
                 value={formData.dueTime}
                 onChange={(e) => setFormData({ ...formData, dueTime: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
               />
             </div>
           </div>
@@ -1039,7 +1094,7 @@ export const Planner = () => {
               <select
                 value={formData.priority}
                 onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] cursor-pointer"
               >
                 <option value="urgent_important">Urgent & Important</option>
                 <option value="high">High Priority</option>
@@ -1053,7 +1108,7 @@ export const Planner = () => {
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 capitalize cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] capitalize cursor-pointer"
               >
                 {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1067,7 +1122,7 @@ export const Planner = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">
-                Estimated Duration (Minutes) <span className="text-rose-400">*</span>
+                Estimated Duration (Minutes) <span className="text-[var(--text-primary)]">*</span>
               </label>
               <input
                 type="number"
@@ -1076,10 +1131,10 @@ export const Planner = () => {
                 step="5"
                 value={formData.estimatedDurationMinutes}
                 onChange={(e) => setFormData({ ...formData, estimatedDurationMinutes: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
               />
               {formErrors.estimatedDurationMinutes && (
-                <p className="text-[11px] text-rose-400 mt-1">{formErrors.estimatedDurationMinutes}</p>
+                <p className="text-[11px] text-[var(--text-primary)] mt-1">{formErrors.estimatedDurationMinutes}</p>
               )}
             </div>
 
@@ -1088,7 +1143,7 @@ export const Planner = () => {
               <select
                 value={formData.habitId}
                 onChange={(e) => setFormData({ ...formData, habitId: e.target.value })}
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] cursor-pointer"
               >
                 <option value="">No habit linked</option>
                 {habits.map((h) => (
@@ -1118,8 +1173,8 @@ export const Planner = () => {
         title="Delete Deliverable"
       >
         <div className="space-y-4">
-          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-950/30 border border-rose-900/50 text-rose-300 text-xs leading-relaxed">
-            <AlertCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs leading-relaxed">
+            <AlertCircle className="w-5 h-5 shrink-0 text-[var(--text-primary)] mt-0.5" />
             <p>
               Are you sure you want to delete <strong className="text-[var(--text-primary)] font-bold">&quot;{taskToDelete?.title}&quot;</strong>?
               This task will be permanently removed from your planner.

@@ -1,4 +1,4 @@
-# Student OS — Phase 3, Step 2: Date, Schedule & Streak Utilities Report
+# EUPRESIA — Phase 3, Step 2: Date, Schedule & Streak Utilities Report
 
 **Date:** December 12, 2026  
 **Scope:** Reusable, deterministic backend utility layer for timezone-safe calendar dates, habit schedule eligibility, streak calculation, and check-in validation.

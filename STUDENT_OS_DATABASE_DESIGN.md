@@ -1,15 +1,15 @@
-# Student OS — V1 Database Architecture & Schema Design
+# EUPRESIA — V1 Database Architecture & Schema Design
 
 > **Document Version:** 1.0.0  
 > **Status:** Proposal for Phase 1 Database Foundation  
 > **System Stack:** Node.js (ESM), Express, MongoDB 6+, Mongoose 8/9  
-> **Source of Truth:** Student OS PRD v1.0 & Authoritative Technical Blueprint
+> **Source of Truth:** EUPRESIA PRD v1.0 & Authoritative Technical Blueprint
 
 ---
 
 ## 1. Final V1 Collection List
 
-In the Student OS Technical Blueprint, 13 logical entities were initially outlined. In this physical schema design for V1, we finalize **12 core MongoDB collections**:
+In the EUPRESIA Technical Blueprint, 13 logical entities were initially outlined. In this physical schema design for V1, we finalize **12 core MongoDB collections**:
 
 | # | Collection Name | Mongoose Model | Primary Purpose | Scope in V1 |
 |---|---|---|---|---|
@@ -1138,7 +1138,7 @@ When a student in New Delhi (UTC+5:30) completes a habit at 1:00 AM on November 
 - Student's local calendar day is: **November 7th**.
 Storing dates solely as UTC Timestamps causes streaks to break and heatmap dots to land on the wrong day.
 
-### 7.2 The Student OS Timezone Architecture
+### 7.2 The EUPRESIA Timezone Architecture
 1. **User Timezone Storage:** Stored as an IANA timezone string in the top-level field `User.timezone` (e.g. `'Asia/Kolkata'`, `'America/New_York'`).
 2. **Date Bucket Field (`scheduledDate` / `localDate`):** Stored as a pure calendar date string formatted `YYYY-MM-DD`.
 3. **Calculation Rules:**

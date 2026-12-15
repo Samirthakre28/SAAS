@@ -10,7 +10,7 @@ const BASE_WEIGHTS = {
 }
 
 /**
- * Pure, authoritative Student OS Productivity Score calculator:
+ * Pure, authoritative EUPRESIA Productivity Score calculator:
  * Score = 0.50H + 0.30T + 0.20F
  * Dynamically redistributes weights if any component has no eligible activity.
  */

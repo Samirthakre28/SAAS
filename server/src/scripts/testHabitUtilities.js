@@ -1,5 +1,5 @@
 /**
- * Student OS — Phase 3 Step 2: Deterministic Date, Schedule & Streak Utility Tests
+ * EUPRESIA — Phase 3 Step 2: Deterministic Date, Schedule & Streak Utility Tests
  *
  * Uses fixed instants and fixed YYYY-MM-DD dates — never relies on system clock.
  */

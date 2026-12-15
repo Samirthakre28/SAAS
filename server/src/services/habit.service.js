@@ -67,7 +67,7 @@ export const createHabit = async ({ userId, userTimeZone, payload }) => {
     const activeCount = await Habit.countDocuments({ userId, status: 'active' })
     if (activeCount >= entitlement.activeHabitsLimit) {
       throw new AppError(
-        `Free plan supports up to ${entitlement.activeHabitsLimit} active habits. Upgrade to a Student OS Pass for unlimited habits.`,
+        `Free plan supports up to ${entitlement.activeHabitsLimit} active habits. Upgrade to a EUPRESIA Pass for unlimited habits.`,
         403,
         'FREE_HABIT_LIMIT_REACHED'
       )

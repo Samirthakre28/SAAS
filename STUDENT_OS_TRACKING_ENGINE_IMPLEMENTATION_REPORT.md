@@ -1,4 +1,4 @@
-# Student OS — Milestone 3: Tracking Engine Implementation Report
+# EUPRESIA — Milestone 3: Tracking Engine Implementation Report
 
 **Date:** 2026-12-12  
 **Milestone:** 3 — Focus Timer + Productivity Score + Yearly Heatmap  
@@ -8,7 +8,7 @@
 
 ## 1. Reused Architecture & Models
 
-Milestone 3 was built directly on top of the existing Student OS models, utilities, and UI components without duplicating schemas or creating parallel data pipelines:
+Milestone 3 was built directly on top of the existing EUPRESIA models, utilities, and UI components without duplicating schemas or creating parallel data pipelines:
 
 - **Models reused:**
   - `server/src/models/FocusSession.js` (`targetDurationSeconds` 180–10800, `actualDurationSeconds`, `isValidForScoring`, `localDate`, `status`)

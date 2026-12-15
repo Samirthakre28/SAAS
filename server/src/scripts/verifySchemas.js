@@ -1,5 +1,5 @@
 /**
- * Schema Compilation and Index Verification Script for Student OS V1 Models
+ * Schema Compilation and Index Verification Script for EUPRESIA V1 Models
  * 
  * Runs non-destructively without requiring an active MongoDB network connection.
  * Verifies all 12 Mongoose models, declared schema paths, required fields, and index configurations.
@@ -21,7 +21,7 @@ import models, {
 } from '../models/index.js'
 
 const verifyAllModels = async () => {
-  console.log('🔍 Starting non-destructive schema verification for Student OS...\n')
+  console.log('🔍 Starting non-destructive schema verification for EUPRESIA...\n')
 
   const modelEntries = [
     { name: 'User', model: User, expectedCollection: 'users' },

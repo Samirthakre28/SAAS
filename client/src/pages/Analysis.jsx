@@ -29,6 +29,8 @@ import { Button } from '../components/ui/Button.jsx'
 import { StatCard } from '../components/ui/StatCard.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import { analyticsApi, getApiErrorMessage } from '../services/api.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
 const CustomChartTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -50,6 +52,8 @@ const CustomChartTooltip = ({ active, payload, label }) => {
 }
 
 export const Analysis = () => {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { openLoginPrompt } = useGuestAuth()
   const [timeRange, setTimeRange] = useState('7d')
   const [summary, setSummary] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -68,6 +72,13 @@ export const Analysis = () => {
   }, [timeRange])
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setSummary(null)
+      setError('')
+      setIsLoading(false)
+      return
+    }
     let isMounted = true
     const load = async () => {
       try {
@@ -86,9 +97,31 @@ export const Analysis = () => {
     return () => {
       isMounted = false
     }
-  }, [timeRange])
+  }, [timeRange, isAuthLoading, isAuthenticated])
 
   const overallScore = summary?.overallScore ?? 0
+
+  if (!isAuthLoading && !isAuthenticated) {
+    return (
+      <div className="space-y-6 pb-12">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+            Productivity Analysis
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+            Progress worth looking back on. Every day adds to the bigger picture.
+          </p>
+        </div>
+        <EmptyState
+          icon={BarChart3}
+          title="Your effort, over time."
+          description="Create an account to build your personal productivity history."
+          actionLabel="Create account"
+          onAction={() => openLoginPrompt({ type: 'VIEW_ANALYTICS', route: '/analysis', label: 'view personal analytics' })}
+        />
+      </div>
+    )
+  }
   const scoreGaugeRadius = 64
   const scoreGaugeCircumference = 2 * Math.PI * scoreGaugeRadius
   const scoreDashOffset = scoreGaugeCircumference - (overallScore / 100) * scoreGaugeCircumference
@@ -132,7 +165,7 @@ export const Analysis = () => {
                 onClick={() => setTimeRange(period.id)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-500 text-slate-950'
+                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -146,10 +179,10 @@ export const Analysis = () => {
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between gap-3"
+          className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
             <span>{error}</span>
           </div>
           <Button variant="ghost" size="xs" onClick={fetchSummary}>
@@ -160,7 +193,7 @@ export const Analysis = () => {
 
       {isLoading ? (
         <div className="py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
-          <Loader2 className="w-7 h-7 animate-spin text-emerald-500" />
+          <Loader2 className="w-7 h-7 animate-spin text-[var(--text-primary)]" />
           <p className="text-xs font-medium">Calculating your productivity analytics...</p>
         </div>
       ) : (
@@ -172,7 +205,7 @@ export const Analysis = () => {
               value={`${overallScore}%`}
               subtitle={`vs previous ${timeRange}`}
               icon={TrendingUp}
-              iconColor="text-emerald-400"
+              iconColor="text-[var(--text-primary)]"
               change={summary?.scoreDelta}
               changeType={summary?.scoreDelta?.startsWith('-') ? 'negative' : 'positive'}
             />
@@ -181,7 +214,7 @@ export const Analysis = () => {
               value={`${summary?.habitRate ?? 0}%`}
               subtitle={summary?.eligibleHabits || '0 / 0 done'}
               icon={CheckCircle2}
-              iconColor="text-teal-400"
+              iconColor="text-[var(--text-primary)]"
               change={summary?.habitDelta}
               changeType={summary?.habitDelta?.startsWith('-') ? 'negative' : 'positive'}
             />
@@ -190,7 +223,7 @@ export const Analysis = () => {
               value={`${summary?.taskRate ?? 0}%`}
               subtitle={summary?.eligibleTasks || '0 / 0 done'}
               icon={Target}
-              iconColor="text-blue-400"
+              iconColor="text-[var(--text-primary)]"
               change={summary?.taskDelta}
               changeType={summary?.taskDelta?.startsWith('-') ? 'negative' : 'positive'}
             />
@@ -199,7 +232,7 @@ export const Analysis = () => {
               value={`${summary?.focusMinutes ?? 0}m`}
               subtitle={summary?.focusTimeAverage || '0m / day'}
               icon={Clock}
-              iconColor="text-amber-400"
+              iconColor="text-[var(--text-primary)]"
             />
           </div>
 
@@ -216,7 +249,7 @@ export const Analysis = () => {
                       stroke="currentColor"
                       strokeWidth="10"
                       fill="transparent"
-                      className="text-slate-800/80"
+                      className="text-[var(--text-secondary)]"
                     />
                     <circle
                       cx="75"
@@ -228,7 +261,7 @@ export const Analysis = () => {
                       strokeDashoffset={scoreDashOffset}
                       strokeLinecap="round"
                       fill="transparent"
-                      className="text-emerald-500 transition-all duration-700 ease-out"
+                      className="text-[var(--text-primary)] transition-all duration-700 ease-out"
                     />
                   </svg>
 
@@ -267,7 +300,7 @@ export const Analysis = () => {
                   <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                     Habits ({Math.round((hComp?.effectiveWeight ?? 0.5) * 100)}%)
                   </span>
-                  <p className="text-2xl font-black text-emerald-400 mt-0.5 font-mono tabular-nums">
+                  <p className="text-2xl font-black text-[var(--text-primary)] mt-0.5 font-mono tabular-nums">
                     {hComp?.active ? `${hComp.score}%` : '—'}
                   </p>
                   <span className="text-[10px] text-[var(--text-muted)] font-medium font-mono tabular-nums">
@@ -279,7 +312,7 @@ export const Analysis = () => {
                   <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                     Tasks ({Math.round((tComp?.effectiveWeight ?? 0.3) * 100)}%)
                   </span>
-                  <p className="text-2xl font-black text-blue-400 mt-0.5 font-mono tabular-nums">
+                  <p className="text-2xl font-black text-[var(--text-primary)] mt-0.5 font-mono tabular-nums">
                     {tComp?.active ? `${tComp.score}%` : '—'}
                   </p>
                   <span className="text-[10px] text-[var(--text-muted)] font-medium font-mono tabular-nums">
@@ -291,7 +324,7 @@ export const Analysis = () => {
                   <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                     Focus ({Math.round((fComp?.effectiveWeight ?? 0.2) * 100)}%)
                   </span>
-                  <p className="text-2xl font-black text-amber-400 mt-0.5 font-mono tabular-nums">
+                  <p className="text-2xl font-black text-[var(--text-primary)] mt-0.5 font-mono tabular-nums">
                     {fComp?.active ? `${fComp.score}%` : '—'}
                   </p>
                   <span className="text-[10px] text-[var(--text-muted)] font-medium font-mono tabular-nums">
@@ -318,8 +351,8 @@ export const Analysis = () => {
                   <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <defs>
                       <linearGradient id="scoreAreaGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
@@ -329,7 +362,7 @@ export const Analysis = () => {
                     <Area
                       type="monotone"
                       dataKey="score"
-                      stroke="#10B981"
+                      stroke="var(--chart-1)"
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#scoreAreaGradient)"
@@ -355,8 +388,8 @@ export const Analysis = () => {
                     <XAxis dataKey="day" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
                     <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} domain={[0, 100]} />
                     <Tooltip content={<CustomChartTooltip />} />
-                    <Bar dataKey="habits" fill="#10B981" radius={[4, 4, 0, 0]} name="Habits" />
-                    <Bar dataKey="tasks" fill="#3B82F6" radius={[4, 4, 0, 0]} name="Tasks" />
+                    <Bar dataKey="habits" fill="var(--chart-1)" radius={[4, 4, 0, 0]} name="Habits" />
+                    <Bar dataKey="tasks" fill="var(--chart-2)" radius={[4, 4, 0, 0]} name="Tasks" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -378,7 +411,7 @@ export const Analysis = () => {
                     <XAxis dataKey="day" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
                     <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
                     <Tooltip content={<CustomChartTooltip />} />
-                    <Bar dataKey="focusMinutes" fill="#F59E0B" radius={[4, 4, 0, 0]} name="Focus Minutes" />
+                    <Bar dataKey="focusMinutes" fill="var(--chart-3)" radius={[4, 4, 0, 0]} name="Focus Minutes" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -412,11 +445,11 @@ export const Analysis = () => {
                       </Pie>
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#090D16',
-                          borderColor: '#334155',
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-default)',
                           borderRadius: '0.75rem',
                           fontSize: '11px',
-                          color: '#FFF'
+                          color: 'var(--text-primary)'
                         }}
                         formatter={(value) => [`${value}%`, 'Share']}
                       />

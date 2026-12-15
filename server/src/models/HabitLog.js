@@ -90,7 +90,7 @@ const habitLogSchema = new mongoose.Schema(
   }
 )
 
-// Synchronize legacy fields with Student OS primary fields
+// Synchronize legacy fields with EUPRESIA primary fields
 habitLogSchema.pre('validate', function () {
   if (this.scheduledDate && !this.date) {
     this.date = new Date(`${this.scheduledDate}T00:00:00.000Z`)

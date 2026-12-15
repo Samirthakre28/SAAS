@@ -1,15 +1,12 @@
 import React from 'react'
 import { Card } from './Card.jsx'
 
-/**
- * StatCard Component — Health-Inspired Metric Display
- */
 export const StatCard = ({
   title,
   value,
   subtitle,
   icon: Icon,
-  iconColor = 'text-[var(--accent-emerald)]',
+  iconColor = 'text-[var(--text-secondary)]',
   change,
   changeType = 'positive',
   className = ''
@@ -20,7 +17,7 @@ export const StatCard = ({
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-[var(--text-secondary)]">{title}</span>
           {Icon && (
-            <div className="p-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
+            <div className="p-1.5 rounded-lg bg-[var(--bg-cream)] border border-[var(--border-subtle)]">
               <Icon className={`w-3.5 h-3.5 ${iconColor}`} />
             </div>
           )}
@@ -33,9 +30,9 @@ export const StatCard = ({
             <span
               className={`text-[11px] font-medium tabular-nums px-1.5 py-0.5 rounded-md border ${
                 changeType === 'positive'
-                  ? 'text-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] border-emerald-500/25'
+                  ? 'text-[var(--text-primary)] bg-[var(--bg-cream)] border-[var(--decor-gold)]'
                   : changeType === 'negative'
-                  ? 'text-[var(--accent-rose)] bg-[var(--accent-rose-soft)] border-rose-500/25'
+                  ? 'text-[var(--text-primary)] bg-[var(--bg-secondary)] border-[var(--border-active)]'
                   : 'text-[var(--text-secondary)] bg-[var(--bg-secondary)] border-[var(--border-default)]'
               }`}
             >
@@ -44,7 +41,7 @@ export const StatCard = ({
           )}
         </div>
       </div>
-      {subtitle && <p className="text-[11px] text-[var(--text-muted)] mt-2 leading-relaxed">{subtitle}</p>}
+      {subtitle && <p className="text-[11px] text-[var(--text-secondary)] mt-2 leading-relaxed">{subtitle}</p>}
     </Card>
   )
 }

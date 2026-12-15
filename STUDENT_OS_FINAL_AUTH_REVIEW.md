@@ -1,4 +1,4 @@
-# Student OS — Phase 2: Final Read-Only Authentication Review
+# EUPRESIA — Phase 2: Final Read-Only Authentication Review
 
 **Review Date:** December 11, 2026  
 **Scope:** Read-only code and security review of Phase 2 Frontend Authentication Integration prior to Phase 3 (Habits Engine).  

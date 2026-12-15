@@ -2,28 +2,28 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <meta name="description" content="Student OS - Calm, focused, intentional productivity execution system for students." />
-    <title>Student OS | Calm. Focused. Intentional.</title>
+    <meta name="description" content="EUPRESIA - Calm, focused productivity workspace for students." />
+    <title>EUPRESIA | Plan. Execute. Track. Compete. Improve.</title>
     <script>
       (function () {
         try {
-          var stored = localStorage.getItem('student_os_theme') || 'system';
+          var stored = localStorage.getItem('student_os_theme') || 'light';
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = stored === 'dark' || (stored === 'system' && prefersDark);
           document.documentElement.classList.toggle('dark', isDark);
           document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
         } catch (e) {
-          document.documentElement.classList.add('dark');
-          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.classList.remove('dark');
+          document.documentElement.dataset.theme = 'light';
         }
       })();
     </script>
-    <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+    <!-- Clean Modern UI Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   </head>
   <body class="font-sans antialiased">
     <div id="root"></div>

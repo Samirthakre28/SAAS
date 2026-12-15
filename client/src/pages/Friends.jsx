@@ -17,6 +17,7 @@ import { Badge } from '../components/ui/Badge.jsx'
 import { Modal } from '../components/ui/Modal.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import { useAuth } from '../hooks/useAuth.js'
+import { useGuestAuth } from '../hooks/useGuestAuth.js'
 import { friendsApi, leaderboardApi, xpApi, getApiErrorMessage } from '../services/api.js'
 
 const AvatarChip = ({ user, size = 'md' }) => {
@@ -33,7 +34,7 @@ const AvatarChip = ({ user, size = 'md' }) => {
   const initial = (user?.displayName || user?.username || 'S').charAt(0).toUpperCase()
   return (
     <div
-      className={`${dims} rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-bold text-emerald-400 shrink-0`}
+      className={`${dims} rounded-full bg-[var(--bg-cream)] border border-[var(--border-default)] flex items-center justify-center font-bold text-[var(--text-primary)] shrink-0`}
     >
       {initial}
     </div>
@@ -41,7 +42,8 @@ const AvatarChip = ({ user, size = 'md' }) => {
 }
 
 export const Friends = () => {
-  const { user: authUser } = useAuth()
+  const { user: authUser, isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { requireAuthOrPrompt } = useGuestAuth()
   const [activeTab, setActiveTab] = useState('friends') // 'friends' | 'leaderboard' | 'requests'
   const [leaderboardScope, setLeaderboardScope] = useState('friends') // 'friends' | 'global'
 
@@ -99,6 +101,15 @@ export const Friends = () => {
   }, [])
 
   useEffect(() => {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      setFriendsList([])
+      setIncomingRequests([])
+      setOutgoingRequests([])
+      setXpData(null)
+      setLoading(false)
+      return
+    }
     let cancelled = false
     Promise.all([friendsApi.list(), xpApi.getSummary({ limit: 5 })])
       .then(([friendsRes, xpRes]) => {
@@ -121,9 +132,14 @@ export const Friends = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isAuthLoading, isAuthenticated])
 
   useEffect(() => {
+    if (isAuthLoading || !isAuthenticated) {
+      setLeaderboardData(null)
+      setLeaderboardLoading(false)
+      return
+    }
     let cancelled = false
     leaderboardApi
       .getWeekly({ scope: leaderboardScope, limit: 50 })
@@ -143,7 +159,7 @@ export const Friends = () => {
     return () => {
       cancelled = true
     }
-  }, [leaderboardScope])
+  }, [leaderboardScope, isAuthLoading, isAuthenticated])
 
   useEffect(() => {
     if (!isAddFriendModalOpen) return
@@ -262,8 +278,30 @@ export const Friends = () => {
   if (loading && !xpData) {
     return (
       <div className="py-20 flex flex-col items-center justify-center text-[var(--text-secondary)] gap-3">
-        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
-        <p className="text-sm font-medium">Loading friends & weekly leaderboard...</p>
+        <Loader2 className="w-6 h-6 animate-spin text-[var(--text-primary)]" />
+        <p className="text-sm font-medium">Getting things ready...</p>
+      </div>
+    )
+  }
+
+  if (!isAuthLoading && !isAuthenticated) {
+    return (
+      <div className="space-y-6 pb-12">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+            Friends &amp; Leaderboard
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+            Grow alongside good company.
+          </p>
+        </div>
+        <EmptyState
+          icon={Users}
+          title="Grow alongside good company."
+          description="Create a free account to connect with friends and follow weekly progress together."
+          actionLabel="Create account"
+          onAction={() => requireAuthOrPrompt({ type: 'ADD_FRIEND', route: '/friends', label: 'connect with friends and join leaderboards' })}
+        />
       </div>
     )
   }
@@ -271,9 +309,9 @@ export const Friends = () => {
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3 text-xs text-rose-300">
+        <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-3 text-xs text-[var(--text-primary)]">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
             <span>{error}</span>
           </div>
           <Button variant="ghost" size="xs" onClick={loadFriendsAndXp}>
@@ -286,7 +324,7 @@ export const Friends = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider bg-[var(--bg-cream)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full">
               Social Accountability
             </span>
             <span className="text-xs text-[var(--text-muted)]">Peer Motivation</span>
@@ -306,12 +344,12 @@ export const Friends = () => {
               <span className="text-xs font-bold text-[var(--text-primary)]">
                 {authUser?.displayName || authUser?.username || 'Student'}
               </span>
-              <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)]">
                 Level {level}
               </span>
             </div>
             <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--text-secondary)]">
-              <span className="text-amber-400 font-bold">{totalXp.toLocaleString()} XP</span>
+              <span className="text-[var(--text-primary)] font-bold">{totalXp.toLocaleString()} XP</span>
               <span>•</span>
               <span className="text-[var(--text-secondary)]">{xpToNextLevel} XP to Lv.{level + 1}</span>
             </div>
@@ -326,7 +364,7 @@ export const Friends = () => {
           onClick={() => setActiveTab('friends')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'friends'
-              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
           }`}
         >
@@ -334,7 +372,7 @@ export const Friends = () => {
           <span>Friends</span>
           <span
             className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              activeTab === 'friends' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+              activeTab === 'friends' ? 'bg-[var(--bg-cream)] text-[var(--text-primary)]' : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
             }`}
           >
             {friendsList.length}
@@ -346,7 +384,7 @@ export const Friends = () => {
           onClick={() => setActiveTab('leaderboard')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'leaderboard'
-              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
           }`}
         >
@@ -359,14 +397,14 @@ export const Friends = () => {
           onClick={() => setActiveTab('requests')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'requests'
-              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              ? 'bg-[var(--bg-cream)] text-[var(--text-primary)] border border-[var(--border-default)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent'
           }`}
         >
           <UserPlus className="w-4 h-4" />
           <span>Friend Requests</span>
           {incomingRequests.length > 0 && (
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-default)]">
               {incomingRequests.length}
             </span>
           )}
@@ -384,7 +422,7 @@ export const Friends = () => {
                 value={searchFriendQuery}
                 onChange={(e) => setSearchFriendQuery(e.target.value)}
                 placeholder="Search friends by name, username, or institution..."
-                className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-default)] transition-colors"
               />
               {searchFriendQuery && (
                 <button
@@ -406,7 +444,7 @@ export const Friends = () => {
                 setSearchResults([])
                 setIsAddFriendModalOpen(true)
               }}
-              className="shrink-0 shadow-lg shadow-emerald-500/20"
+              className="shrink-0 shadow-lg shadow-sm"
             >
               Add Friend
             </Button>
@@ -447,13 +485,13 @@ export const Friends = () => {
                     <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-center mb-4">
                       <div>
                         <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Weekly XP</span>
-                        <p className="text-sm font-extrabold text-emerald-400 mt-0.5">
+                        <p className="text-sm font-extrabold text-[var(--text-primary)] mt-0.5">
                           +{friend.weeklyXp ?? 0}
                         </p>
                       </div>
                       <div>
                         <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Level</span>
-                        <p className="text-sm font-extrabold text-amber-400 mt-0.5">
+                        <p className="text-sm font-extrabold text-[var(--text-primary)] mt-0.5">
                           Lv.{friend.level}
                         </p>
                       </div>
@@ -479,7 +517,7 @@ export const Friends = () => {
                     <button
                       type="button"
                       onClick={() => setFriendToRemove(friend)}
-                      className="text-xs text-[var(--text-muted)] hover:text-rose-400 font-medium transition-colors cursor-pointer"
+                      className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] font-medium transition-colors cursor-pointer"
                     >
                       Remove Friend
                     </button>
@@ -525,7 +563,7 @@ export const Friends = () => {
                 onClick={() => setLeaderboardScope('friends')}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   leaderboardScope === 'friends'
-                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -536,7 +574,7 @@ export const Friends = () => {
                 onClick={() => setLeaderboardScope('global')}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   leaderboardScope === 'global'
-                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -546,21 +584,21 @@ export const Friends = () => {
           </div>
 
           <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-center gap-3 text-xs text-[var(--text-secondary)]">
-            <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
+            <Shield className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
             <span>
               <strong className="text-[var(--text-primary)]">Privacy-First Ranking:</strong> Only weekly & total XP and public display fields are shown. Private habits, tasks, and notes are never exposed.
             </span>
           </div>
 
           {leaderboardScope === 'global' && leaderboardData && !leaderboardData.currentUserParticipates && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-primary)]">
               Your account visibility is currently <strong>{leaderboardData.currentUserVisibility}</strong> or opted out of public leaderboards, so you are not listed on the Global Opt-In board.
             </div>
           )}
 
           {leaderboardLoading ? (
             <div className="py-12 flex items-center justify-center text-[var(--text-secondary)] gap-2 text-xs">
-              <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--text-primary)]" />
               <span>Refreshing weekly rankings...</span>
             </div>
           ) : leaderboardEntries.length > 0 ? (
@@ -570,16 +608,16 @@ export const Friends = () => {
                   <div
                     key={entry.userId}
                     className={`p-4 flex items-center justify-between gap-4 transition-colors ${
-                      entry.isCurrentUser ? 'bg-emerald-500/10' : 'hover:bg-[var(--bg-secondary)]'
+                      entry.isCurrentUser ? 'bg-[var(--bg-cream)]' : 'hover:bg-[var(--bg-secondary)]'
                     }`}
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
                           entry.rank === 1
-                            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                            ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-default)]'
                             : entry.rank === 2
-                            ? 'bg-slate-300/15 text-[var(--text-primary)] border border-slate-400/30'
+                            ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-default)]'
                             : entry.rank === 3
                             ? 'bg-orange-500/15 text-orange-400 border border-orange-500/30'
                             : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
@@ -610,7 +648,7 @@ export const Friends = () => {
                     </div>
 
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-extrabold text-emerald-400">
+                      <p className="text-sm font-extrabold text-[var(--text-primary)]">
                         +{entry.weeklyXp.toLocaleString()} XP
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)]">
@@ -680,7 +718,7 @@ export const Friends = () => {
                         icon={X}
                         disabled={actionBusyId === reqItem.friendshipId}
                         onClick={() => handleDeclineRequest(reqItem.friendshipId)}
-                        className="border-[var(--border-default)] text-[var(--text-secondary)] hover:text-rose-400"
+                        className="border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       >
                         Decline
                       </Button>
@@ -721,7 +759,7 @@ export const Friends = () => {
                         type="button"
                         disabled={actionBusyId === reqItem.friendshipId}
                         onClick={() => handleCancelOutgoing(reqItem.friendshipId)}
-                        className="text-xs text-[var(--text-muted)] hover:text-rose-400 font-medium cursor-pointer"
+                        className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] font-medium cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -756,18 +794,18 @@ export const Friends = () => {
                 }
               }}
               placeholder="Enter username (at least 2 characters)..."
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl pl-9 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-emerald-500"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl pl-9 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-default)]"
             />
           </div>
 
           {modalError && (
-            <p className="text-xs text-rose-400">{modalError}</p>
+            <p className="text-xs text-[var(--text-primary)]">{modalError}</p>
           )}
 
           <div className="max-h-72 overflow-y-auto space-y-2">
             {searchingUsers ? (
               <div className="py-8 flex items-center justify-center text-xs text-[var(--text-secondary)] gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--text-primary)]" />
                 <span>Searching students...</span>
               </div>
             ) : addFriendSearchQuery.trim().replace(/^@+/, '').length < 2 ? (
@@ -831,7 +869,7 @@ export const Friends = () => {
                 <h3 className="text-lg font-extrabold text-[var(--text-primary)]">{viewingProfile.displayName}</h3>
                 <p className="text-xs text-[var(--text-secondary)]">@{viewingProfile.username}</p>
                 {viewingProfile.institution && (
-                  <p className="text-xs text-emerald-400 mt-1">{viewingProfile.institution}</p>
+                  <p className="text-xs text-[var(--text-primary)] mt-1">{viewingProfile.institution}</p>
                 )}
               </div>
             </div>
@@ -849,7 +887,7 @@ export const Friends = () => {
               </div>
               <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
                 <span className="text-[10px] uppercase text-[var(--text-muted)] font-bold">Weekly XP</span>
-                <p className="text-lg font-black text-emerald-400 mt-0.5">
+                <p className="text-lg font-black text-[var(--text-primary)] mt-0.5">
                   +{viewingProfile.weeklyXp ?? 0}
                 </p>
               </div>
@@ -878,8 +916,8 @@ export const Friends = () => {
       >
         {friendToRemove && (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-primary)]">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)] mt-0.5" />
               <p>
                 Remove <strong>{friendToRemove.displayName}</strong> (@{friendToRemove.username}) from your friends list? You can send a new friend request later.
               </p>
