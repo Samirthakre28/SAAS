@@ -685,8 +685,8 @@ export const Habits = () => {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] font-bold'
-                    : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-bold'
+                    : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-active)]'
                 }`}
               >
                 <span>{cat.label}</span>
@@ -939,7 +939,7 @@ export const Habits = () => {
                           <div
                             className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] transition-all ${
                               day.completed
-                                ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] font-bold'
+                                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-bold'
                                 : day.isToday
                                 ? 'border border-dashed border-[var(--border-default)] bg-[var(--bg-cream)] text-[var(--text-primary)]'
                                 : day.scheduled && !day.isFuture
@@ -1277,8 +1277,8 @@ export const Habits = () => {
                       onClick={() => handleToggleWeekday(wd.dayIndex)}
                       className={`py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                         isDaySelected
-                          ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] border-[var(--border-default)] shadow-sm'
-                          : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-muted)] hover:border-[var(--border-default)]'
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] border-[var(--accent-primary)] shadow-sm'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-muted)] hover:border-[var(--border-active)]'
                       }`}
                     >
                       {wd.full}

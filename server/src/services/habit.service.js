@@ -1,4 +1,4 @@
-import { Habit, HabitLog } from '../models/index.js'
+import { Goal, Habit, HabitLog } from '../models/index.js'
 import {
   addDaysToDateString,
   getTodayLocalDate,
@@ -55,6 +55,14 @@ export const sanitizeHabit = (habitDoc, todayLocalDate = null) => {
   return sanitized
 }
 
+const verifyOwnedGoalId = async (userId, goalId) => {
+  if (!goalId) return
+  const exists = await Goal.exists({ _id: goalId, userId })
+  if (!exists) {
+    throw AppError.badRequest('Referenced goalId was not found for this user.', 'INVALID_GOAL_ID')
+  }
+}
+
 /**
  * Creates a new habit strictly owned by the authenticated user.
  *
@@ -62,6 +70,7 @@ export const sanitizeHabit = (habitDoc, todayLocalDate = null) => {
  * @returns {Promise<object>}
  */
 export const createHabit = async ({ userId, userTimeZone, payload }) => {
+  await verifyOwnedGoalId(userId, payload.goalId)
   const entitlement = await getUserEntitlement(userId)
   if (!entitlement.isPremium && entitlement.activeHabitsLimit !== null) {
     const activeCount = await Habit.countDocuments({ userId, status: 'active' })
@@ -188,7 +197,7 @@ export const getUserHabits = async ({ userId, userTimeZone, filters = {} }) => {
     query.category = filters.category
   }
 
-  const habits = await Habit.find(query).sort({ sortOrder: 1, createdAt: -1 })
+  const habits = await Habit.find(query).sort({ sortOrder: 1, createdAt: -1 }).limit(200)
   const habitIds = habits.map((h) => h._id)
 
   const allLogs =
@@ -251,6 +260,10 @@ export const updateHabit = async ({ userId, habitId, payload, userTimeZone }) =>
   const habit = await Habit.findOne({ _id: habitId, userId })
   if (!habit) {
     throw AppError.notFound('Habit not found.')
+  }
+
+  if (payload.goalId) {
+    await verifyOwnedGoalId(userId, payload.goalId)
   }
 
   if (habit.status === 'archived') {

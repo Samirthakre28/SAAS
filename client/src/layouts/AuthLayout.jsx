@@ -1,7 +1,8 @@
 import React from 'react'
-import { Link, Outlet } from 'react-router-dom'
-import { Sparkles, Sun, Moon, Monitor } from 'lucide-react'
+import { Outlet } from 'react-router-dom'
+import { Sun, Moon, Monitor } from 'lucide-react'
 import { useTheme } from '../hooks/useTheme.js'
+import { Logo } from '../components/ui/Logo.jsx'
 
 export const AuthLayout = () => {
   const { themeMode, setThemeMode } = useTheme()
@@ -37,17 +38,7 @@ export const AuthLayout = () => {
 
       <div className="w-full max-w-md z-10">
         <div className="flex flex-col items-center mb-7">
-          <Link to="/" className="flex items-center gap-2.5 mb-2 group">
-            <div className="h-9 w-9 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5 text-[var(--accent-primary)]" />
-            </div>
-            <span className="font-bold text-2xl tracking-tight text-[var(--text-primary)]">
-              EUPRESIA
-            </span>
-          </Link>
-          <p className="text-[var(--text-secondary)] text-sm">
-            Calm. Focused. Intentional.
-          </p>
+          <Logo to="/" size="lg" layout="vertical" />
         </div>
 
         <div

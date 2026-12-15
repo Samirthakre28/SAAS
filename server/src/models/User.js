@@ -170,6 +170,46 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    onboardingCompleted: {
+      type: Boolean,
+      default: false
+    },
+    emailVerificationTokenHash: {
+      type: String,
+      default: null,
+      select: false
+    },
+    emailVerificationExpiresAt: {
+      type: Date,
+      default: null,
+      select: false
+    },
+    passwordResetTokenHash: {
+      type: String,
+      default: null,
+      select: false
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      default: null,
+      select: false
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0
+    },
+    passwordChangedAt: {
+      type: Date,
+      default: null
+    },
+    deletionRequestedAt: {
+      type: Date,
+      default: null
+    },
+    scheduledDeletionAt: {
+      type: Date,
+      default: null
+    },
     lastLoginAt: {
       type: Date,
       default: null
@@ -197,10 +237,14 @@ userSchema.pre('validate', function () {
 // Compound index for leaderboard ranking candidate filtering
 userSchema.index({ subscriptionStatus: 1, 'preferences.leaderboardOptIn': 1 })
 
-// Ensure passwordHash is never leaked in JSON transforms
+// Ensure passwordHash and internal security fields are never leaked in JSON transforms
 userSchema.set('toJSON', {
   transform: (doc, ret) => {
     delete ret.passwordHash
+    delete ret.passwordResetTokenHash
+    delete ret.passwordResetExpiresAt
+    delete ret.emailVerificationTokenHash
+    delete ret.emailVerificationExpiresAt
     delete ret.__v
     return ret
   }

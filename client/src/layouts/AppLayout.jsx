@@ -3,16 +3,17 @@ import { NavLink, Outlet, useLocation, Link, useNavigate } from 'react-router-do
 import { useAuth } from '../hooks/useAuth.js'
 import { useTheme } from '../hooks/useTheme.js'
 import { xpApi } from '../services/api.js'
+import { Logo } from '../components/ui/Logo.jsx'
 import {
   LayoutDashboard,
   CheckCircle2,
   CalendarDays,
+  Target,
   Timer,
   BarChart3,
   Activity,
   Users,
   Trophy,
-  Sparkles,
   User,
   Settings,
   Menu,
@@ -26,6 +27,7 @@ import {
 const primaryNavItems = [
   { name: 'Overview', path: '/overview', icon: LayoutDashboard },
   { name: 'Habits', path: '/habits', icon: CheckCircle2 },
+  { name: 'Goals', path: '/goals', icon: Target },
   { name: 'Daily Planner', path: '/planner', icon: CalendarDays },
   { name: 'Focus Mode', path: '/focus', icon: Timer }
 ]
@@ -34,8 +36,7 @@ const insightsNavItems = [
   { name: 'Analysis', path: '/analysis', icon: BarChart3 },
   { name: 'Yearly Activity', path: '/yearly', icon: Activity },
   { name: 'Friends & Rank', path: '/friends', icon: Users },
-  { name: 'Achievements', path: '/achievements', icon: Trophy },
-  { name: 'AI Coach', path: '/coach', icon: Sparkles }
+  { name: 'Achievements', path: '/achievements', icon: Trophy }
 ]
 
 const accountNavItems = [
@@ -163,19 +164,9 @@ export const AppLayout = () => {
       >
         <div className="p-4 flex-1 overflow-y-auto space-y-5">
           {/* Brand */}
-          <Link to="/overview" className="flex items-center gap-2.5 px-2 py-1">
-            <div className="h-8 w-8 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" />
-            </div>
-            <div>
-              <span className="font-bold text-base tracking-tight text-[var(--text-primary)] block leading-none">
-                EUPRESIA
-              </span>
-              <span className="text-[11px] text-[var(--text-secondary)] block mt-0.5">
-                Workspace
-              </span>
-            </div>
-          </Link>
+          <div className="px-2 py-1">
+            <Logo to="/overview" size="md" />
+          </div>
 
           {/* Compact Level & XP Pill (Authenticated) OR Guest Mode Card */}
           {isAuthenticated ? (
@@ -288,14 +279,7 @@ export const AppLayout = () => {
 
       {/* Mobile Top Header */}
       <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-default)] px-4 h-14 flex items-center justify-between">
-        <Link to="/overview" className="flex items-center gap-2">
-          <div className="h-7 w-7 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" />
-          </div>
-          <span className="font-bold text-base tracking-tight text-[var(--text-primary)]">
-            EUPRESIA
-          </span>
-        </Link>
+        <Logo to="/overview" size="sm" />
 
         <div className="flex items-center gap-2">
           {isAuthenticated ? (
@@ -335,7 +319,11 @@ export const AppLayout = () => {
           <div className="relative w-72 max-w-[85vw] bg-[var(--bg-surface)] border-r border-[var(--border-default)] h-full flex flex-col justify-between p-4 z-10 overflow-y-auto">
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-                <span className="font-bold text-base text-[var(--text-primary)]">EUPRESIA</span>
+                <Logo
+                  to="/overview"
+                  size="sm"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                />
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}

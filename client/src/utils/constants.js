@@ -79,3 +79,16 @@ export const FOCUS_AREAS = [
   'growth',
   'health'
 ]
+
+/**
+ * Validates that a post-auth navigation redirect target is a strict internal path.
+ * Blocks protocol-relative (`//evil.com`), backslash, or external scheme redirects.
+ */
+export const getSafeRedirectPath = (rawPath, fallback = '/overview') => {
+  if (typeof rawPath !== 'string') return fallback
+  const trimmed = rawPath.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return fallback
+  }
+  return trimmed
+}

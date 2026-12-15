@@ -45,6 +45,21 @@ export const requireAuth = async (req, res, next) => {
       return next(new AppError('This account has been deactivated.', 401))
     }
 
+    // Check token version & password change timestamp for session revocation
+    const currentTokenVersion = user.tokenVersion ?? 0
+    const tokenVersion = decoded.tv ?? 0
+    if (tokenVersion !== currentTokenVersion) {
+      return next(new AppError('Your session is no longer valid. Please log in again.', 401))
+    }
+
+    if (
+      user.passwordChangedAt &&
+      decoded.iat &&
+      decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000
+    ) {
+      return next(new AppError('Your session expired after a security update. Please log in again.', 401))
+    }
+
     // 4. Attach authenticated user to request context
     req.user = user
     next()

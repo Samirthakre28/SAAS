@@ -184,10 +184,44 @@ const run = async () => {
     })
     assert(tooShortRes.status === 400, 'Rejects focus session under 3 minutes (400)')
 
-    // Backdate startedAt by 25 minutes in DB to simulate real 25-minute session
+    // Server-persisted pause & resume: paused time must NOT count as active focus time
+    const pauseRes = await fetch(`${baseUrl}/api/focus/${sessionId1}/pause`, {
+      method: 'POST',
+      headers: { Cookie: cookieA }
+    })
+    const pauseJson = await pauseRes.json()
+    assert(
+      pauseRes.status === 200 && pauseJson.data?.session?.isPaused === true && Boolean(pauseJson.data?.session?.pausedAt),
+      'Pauses active focus session on server (200)'
+    )
+
+    // Simulate 10 minutes spent paused
     await FocusSession.updateOne(
       { _id: sessionId1 },
-      { $set: { startedAt: new Date(Date.now() - 25 * 60 * 1000) } }
+      {
+        $set: {
+          startedAt: new Date(Date.now() - 10 * 60 * 1000),
+          pausedAt: new Date(Date.now() - 10 * 60 * 1000)
+        }
+      }
+    )
+    const resumeRes = await fetch(`${baseUrl}/api/focus/${sessionId1}/resume`, {
+      method: 'POST',
+      headers: { Cookie: cookieA }
+    })
+    const resumeJson = await resumeRes.json()
+    assert(
+      resumeRes.status === 200 &&
+        resumeJson.data?.session?.isPaused === false &&
+        resumeJson.data?.session?.totalPausedSeconds >= 595 &&
+        resumeJson.data?.session?.elapsedActiveSeconds < 30,
+      'Resumes focus session and excludes paused span from active elapsed time'
+    )
+
+    // Backdate startedAt by 25 minutes (and reset totalPausedSeconds) to simulate real 25-minute active session
+    await FocusSession.updateOne(
+      { _id: sessionId1 },
+      { $set: { startedAt: new Date(Date.now() - 25 * 60 * 1000), totalPausedSeconds: 0 } }
     )
 
     // Concurrent completion test (Promise.all) -> only one awards +5 XP

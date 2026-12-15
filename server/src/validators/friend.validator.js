@@ -10,7 +10,10 @@ export const validateFriendshipIdParam = (req, res, next) => {
 }
 
 export const validateFriendRequestBody = (req, res, next) => {
-  const body = req.body || {}
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    return next(new AppError('Request body must be a JSON object', 400, 'VALIDATION_ERROR'))
+  }
+  const body = req.body
   const allowedKeys = ['addresseeId', 'username']
   const unexpectedKeys = Object.keys(body).filter((k) => !allowedKeys.includes(k))
   if (unexpectedKeys.length > 0) {

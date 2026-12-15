@@ -670,13 +670,13 @@ export const Planner = () => {
                 }}
                 className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] border-[var(--border-default)] font-bold'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] border-[var(--accent-primary)] font-bold'
                     : day.isToday
                     ? 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
-                    : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-active)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className={`text-[10px] uppercase font-semibold ${isSelected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'}`}>
+                <span className={`text-[10px] uppercase font-semibold ${isSelected ? 'text-[var(--accent-primary-text)]' : 'text-[var(--text-muted)]'}`}>
                   {day.dayShort}
                 </span>
                 <span className={`text-sm sm:text-base font-extrabold my-0.5 font-mono tabular-nums ${isSelected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>

@@ -1,8 +1,6 @@
 import { Payment, Subscription, User } from '../models/index.js'
 import { AppError } from '../utils/errors.js'
 
-export const FREE_MONTHLY_AI_LIMIT = 5
-export const PREMIUM_MONTHLY_AI_LIMIT = 100
 export const FREE_ACTIVE_HABITS_LIMIT = 5
 
 export const SUBSCRIPTION_PLANS = {
@@ -14,12 +12,10 @@ export const SUBSCRIPTION_PLANS = {
     currency: 'INR',
     durationDays: 0,
     durationMonths: 0,
-    aiMonthlyLimit: FREE_MONTHLY_AI_LIMIT,
     features: [
       `Up to ${FREE_ACTIVE_HABITS_LIMIT} active habits`,
       'Daily Planner & Focus Timer',
-      'Yearly Activity Heatmap & XP Levels',
-      `${FREE_MONTHLY_AI_LIMIT} AI Coach requests / month`
+      'Yearly Activity Heatmap & XP Levels'
     ]
   },
   '1_month': {
@@ -31,11 +27,9 @@ export const SUBSCRIPTION_PLANS = {
     currency: 'INR',
     durationDays: 30,
     durationMonths: 1,
-    aiMonthlyLimit: PREMIUM_MONTHLY_AI_LIMIT,
     features: [
       'Unlimited active habits & goals',
       'Full Analytics & Deep Insights',
-      `${PREMIUM_MONTHLY_AI_LIMIT} AI Coach requests / month`,
       'Priority support & all future updates'
     ]
   },
@@ -49,11 +43,9 @@ export const SUBSCRIPTION_PLANS = {
     durationDays: 90,
     durationMonths: 3,
     savingsBadge: 'Save 16%',
-    aiMonthlyLimit: PREMIUM_MONTHLY_AI_LIMIT,
     features: [
       'Unlimited active habits & goals',
       'Full Analytics & Deep Insights',
-      `${PREMIUM_MONTHLY_AI_LIMIT} AI Coach requests / month`,
       'Complete semester coverage'
     ]
   },
@@ -68,11 +60,9 @@ export const SUBSCRIPTION_PLANS = {
     durationMonths: 6,
     savingsBadge: 'Save 25%',
     isPopular: true,
-    aiMonthlyLimit: PREMIUM_MONTHLY_AI_LIMIT,
     features: [
       'Unlimited active habits & goals',
       'Full Analytics & Deep Insights',
-      `${PREMIUM_MONTHLY_AI_LIMIT} AI Coach requests / month`,
       'Best value for multi-semester momentum'
     ]
   }
@@ -155,7 +145,6 @@ export const getUserEntitlement = async (userId, now = new Date()) => {
       startsAt: activePaid.startsAt,
       endsAt: activePaid.endsAt,
       daysRemaining,
-      aiMonthlyLimit: PREMIUM_MONTHLY_AI_LIMIT,
       activeHabitsLimit: null,
       features: plan.features,
       subscriptionId: activePaid._id.toString()
@@ -186,7 +175,6 @@ export const getUserEntitlement = async (userId, now = new Date()) => {
     startsAt: null,
     endsAt: null,
     daysRemaining: 0,
-    aiMonthlyLimit: FREE_MONTHLY_AI_LIMIT,
     activeHabitsLimit: FREE_ACTIVE_HABITS_LIMIT,
     features: freePlan.features,
     subscriptionId: null
@@ -303,8 +291,6 @@ export const getSubscriptionHistory = async (userId) => {
 }
 
 export default {
-  FREE_MONTHLY_AI_LIMIT,
-  PREMIUM_MONTHLY_AI_LIMIT,
   FREE_ACTIVE_HABITS_LIMIT,
   SUBSCRIPTION_PLANS,
   PAID_PLAN_CODES,

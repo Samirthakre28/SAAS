@@ -1,3 +1,4 @@
+import { maskMongoUri } from '../config/db.js'
 import { config } from '../config/env.js'
 import { AppError } from '../utils/errors.js'
 
@@ -10,6 +11,17 @@ export const errorHandler = (err, req, res, _next) => {
   let statusCode = err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500)
   let message = err.message || 'Internal Server Error'
   let details = err.details || null
+
+  // 0. Express body-parser oversized payload or malformed JSON
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    statusCode = 413
+    message = 'Request payload exceeds the maximum allowed size.'
+    details = null
+  } else if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    statusCode = 400
+    message = 'Malformed JSON request payload.'
+    details = null
+  }
 
   // 1. MongoDB Duplicate Key Error (Code 11000)
   if (err.code === 11000) {
@@ -60,6 +72,19 @@ export const errorHandler = (err, req, res, _next) => {
   }
 
   const isDev = config.env === 'development'
+
+  // Never leak raw internal server errors or database messages to clients outside development
+  if (!isDev && statusCode >= 500 && !err.isOperational) {
+    message = 'An internal server error occurred. Please try again later.'
+    details = null
+  }
+
+  if (statusCode >= 500) {
+    console.error(
+      `[API Error ${statusCode}] ${req.method || 'REQ'} ${req.originalUrl || ''}:`,
+      maskMongoUri(err.message)
+    )
+  }
 
   // Construct safe response payload
   const response = {

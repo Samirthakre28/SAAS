@@ -256,7 +256,7 @@ export const getUserTasks = async ({ userId, userTimeZone, filters = {} }) => {
     ]
   }
 
-  const tasks = await Task.find(query).sort({ scheduledDate: 1, dueTime: 1, createdAt: -1 })
+  const tasks = await Task.find(query).sort({ scheduledDate: 1, dueTime: 1, createdAt: -1 }).limit(500)
 
   return {
     todayLocalDate,

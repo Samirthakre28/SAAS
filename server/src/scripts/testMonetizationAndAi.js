@@ -4,8 +4,7 @@ import http from 'node:http'
 import app from '../app.js'
 import { config } from '../config/env.js'
 import { connectDB, disconnectDB } from '../config/db.js'
-import { AiUsage, Habit, Payment, Subscription, User } from '../models/index.js'
-import { chatWithAiCoach } from '../services/aiCoach.service.js'
+import { Habit, Payment, Subscription, User } from '../models/index.js'
 import {
   computeRazorpayPaymentSignature,
   computeRazorpayWebhookSignature
@@ -55,7 +54,7 @@ const registerUser = async (baseUrl, { username, email, displayName }) => {
 }
 
 const run = async () => {
-  console.log('🧪 Starting Milestone 5 Monetization & AI Coach Integration Tests...\n')
+  console.log('🧪 Starting Milestone 5 Monetization Integration Tests...\n')
 
   await connectDB()
   const server = http.createServer(app)
@@ -69,7 +68,6 @@ const run = async () => {
   // Save original config values and restore cleanly in finally
   const origKeySecret = config.razorpay.keySecret
   const origWebhookSecret = config.razorpay.webhookSecret
-  const origAiKey = config.ai.apiKey
 
   try {
     const userA = await registerUser(baseUrl, {
@@ -339,76 +337,13 @@ const run = async () => {
     } catch (err) {
       testFail('Group 4 Entitlements', err)
     }
-
-    // Group 5: AI Coach Context, Provider Error Handling & Quota Enforcement
-    console.log('\n--- Group 5: AI Coach Quota & Provider Error Handling ---')
-    try {
-      const ctxRes = await apiCall(baseUrl, 'GET', '/api/ai/coach/context', {
-        cookie: userB.cookie
-      })
-      assert.equal(ctxRes.status, 200)
-      assert.equal(ctxRes.body.data.quota.limit, 5)
-      assert.equal(ctxRes.body.data.quota.used, 0)
-
-      // Without AI_API_KEY configured, chat returns 503 and does NOT burn quota
-      config.ai.apiKey = ''
-      const noKeyRes = await apiCall(baseUrl, 'POST', '/api/ai/coach/chat', {
-        cookie: userB.cookie,
-        body: { message: 'How can I improve?' }
-      })
-      assert.equal(noKeyRes.status, 503)
-      assert.ok(noKeyRes.body.message.includes('AI Coach provider credentials are not configured'))
-
-      // Test quota enforcement using injected completionFn (without claiming live provider response)
-      const stubCompletion = async () => ({
-        provider: 'test_stub',
-        model: 'stub',
-        reply: 'Focus on your top 1 task first.',
-        promptTokens: 20,
-        completionTokens: 10
-      })
-
-      for (let i = 0; i < 5; i++) {
-        const r = await chatWithAiCoach(
-          userB.userId,
-          { message: `Question ${i + 1}` },
-          { completionFn: stubCompletion }
-        )
-        assert.equal(r.quota.used, i + 1)
-      }
-
-      let quotaBlocked = false
-      try {
-        await chatWithAiCoach(
-          userB.userId,
-          { message: 'Question 6 should fail' },
-          { completionFn: stubCompletion }
-        )
-      } catch (err) {
-        quotaBlocked = err.statusCode === 429 && err.details === 'AI_QUOTA_EXCEEDED'
-      }
-      assert.equal(quotaBlocked, true, 'Free user 6th AI Coach request must fail with 429')
-
-      // Premium User A has 100/month limit
-      const premRes = await chatWithAiCoach(
-        userA.userId,
-        { message: 'Premium check' },
-        { completionFn: stubCompletion }
-      )
-      assert.equal(premRes.quota.limit, 100)
-      testPass('AI Coach handles missing provider key (503) and enforces 5/month free vs 100/month premium quota')
-    } catch (err) {
-      testFail('Group 5 AI Coach', err)
-    }
   } finally {
     config.razorpay.keySecret = origKeySecret
     config.razorpay.webhookSecret = origWebhookSecret
-    config.ai.apiKey = origAiKey
 
     await new Promise((resolve) => server.close(resolve))
     if (createdUserIds.length > 0) {
       await Promise.all([
-        AiUsage.deleteMany({ userId: { $in: createdUserIds } }),
         Payment.deleteMany({ userId: { $in: createdUserIds } }),
         Subscription.deleteMany({ userId: { $in: createdUserIds } }),
         Habit.deleteMany({ userId: { $in: createdUserIds } }),
@@ -419,7 +354,7 @@ const run = async () => {
   }
 
   console.log(`\n========================================`)
-  console.log(`MONETIZATION & AI TEST SUMMARY: ${passed}/${passed + failed} passed (${failed} failed)`)
+  console.log(`MONETIZATION TEST SUMMARY: ${passed}/${passed + failed} passed (${failed} failed)`)
   console.log(`========================================`)
   if (failed > 0) process.exit(1)
 }

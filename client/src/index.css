@@ -16,88 +16,88 @@
 }
 
 @layer base {
-  /* LIGHT MODE: Exact Beige UI Kit Palette */
+  /* LIGHT MODE: Revised High-Contrast Beige Design Tokens */
   :root {
     --bg-canvas: #E9E2D5;       /* Application background */
-    --bg-surface: #F8F5EF;      /* Primary card */
-    --bg-secondary: #F0EADF;    /* Secondary card */
-    --bg-cream: #E5DAC8;        /* Soft highlight */
-    --bg-elevated: #F8F5EF;
-    --bg-hover: #E5DAC8;        /* Soft highlight */
+    --bg-surface: #FAF8F3;      /* Primary surface */
+    --bg-secondary: #F2EDE3;    /* Secondary surface */
+    --bg-cream: #E6DDD0;        /* Soft inset highlight */
+    --bg-elevated: #FAF8F3;
+    --bg-hover: #E6DDD0;        /* Hover surface */
 
     --decor-tan: #C4AE8D;       /* Secondary accent */
-    --decor-gold: #A58C69;      /* Primary accent */
+    --decor-gold: #A58C69;      /* Accent */
 
-    --text-primary: #514638;    /* Primary text */
-    --text-secondary: #918575;  /* Secondary text */
-    --text-muted: #918575;      /* Secondary text */
+    --text-primary: #40372D;    /* Primary heading & strong text */
+    --text-secondary: #625648;  /* Body text */
+    --text-muted: #796D5E;      /* Muted metadata & labels */
 
-    --border-default: #DED5C7;  /* Subtle border / Muted beige */
-    --border-subtle: #DED5C7;
-    --border-active: #A58C69;   /* Primary accent */
+    --border-default: #D5C9B7;  /* Primary visible border */
+    --border-subtle: #E2D9CB;   /* Subtle divider */
+    --border-active: #8E7351;   /* Active / focus border */
 
-    --accent-primary: #A58C69;  /* Primary accent */
-    --accent-primary-hover: #8E7655;
-    --accent-primary-text: #F8F5EF;
+    --accent-primary: #8E7351;  /* Primary button & key accent */
+    --accent-primary-hover: #765E40;
+    --accent-primary-text: #FFFFFF;
 
-    --accent-soft: #E5DAC8;
-    --accent-gold: #C4AE8D;
+    --accent-soft: #E6DDD0;
+    --accent-gold: #A58C69;
     --accent-tan: #C4AE8D;
 
-    --shadow-card: 0 4px 18px rgba(81, 70, 56, 0.05);
-    --shadow-shell: 0 12px 36px rgba(81, 70, 56, 0.08);
-    --shadow-modal: 0 20px 48px rgba(81, 70, 56, 0.16);
+    --shadow-card: 0 4px 16px rgba(64, 55, 45, 0.06);
+    --shadow-shell: 0 12px 36px rgba(64, 55, 45, 0.10);
+    --shadow-modal: 0 20px 48px rgba(64, 55, 45, 0.18);
 
-    --chart-primary: #A58C69;
-    --chart-secondary: #C4AE8D;
-    --chart-gold: #DED5C7;
-    --chart-grid: #DED5C7;
-    --chart-axis: #918575;
-    --chart-tooltip-bg: #F8F5EF;
-    --chart-tooltip-border: #DED5C7;
+    --chart-primary: #8E7351;
+    --chart-secondary: #A58C69;
+    --chart-gold: #D5C9B7;
+    --chart-grid: #D5C9B7;
+    --chart-axis: #625648;
+    --chart-tooltip-bg: #FAF8F3;
+    --chart-tooltip-border: #D5C9B7;
 
     font-family: var(--font-sans);
     color-scheme: light;
   }
 
-  /* DARK MODE: Sophisticated Dark Beige & Warm Taupe */
+  /* DARK MODE: High-Contrast Warm Dark Beige & Taupe */
   .dark {
-    --bg-canvas: #24201B;
-    --bg-surface: #2F2A23;
-    --bg-secondary: #3A342B;
-    --bg-cream: #463E34;
-    --bg-elevated: #3A342B;
-    --bg-hover: #4C4439;
+    --bg-canvas: #1E1A16;
+    --bg-surface: #29241E;
+    --bg-secondary: #342E26;
+    --bg-cream: #40382E;
+    --bg-elevated: #342E26;
+    --bg-hover: #4A4136;
 
     --decor-tan: #A58C69;
     --decor-gold: #C4AE8D;
 
-    --text-primary: #F8F5EF;
-    --text-secondary: #C4AE8D;
-    --text-muted: #918575;
+    --text-primary: #FAF8F3;
+    --text-secondary: #D5C9B7;
+    --text-muted: #B0A28F;
 
-    --border-default: #4B4338;
-    --border-subtle: #3D362D;
+    --border-default: #4A4137;
+    --border-subtle: #3B342B;
     --border-active: #C4AE8D;
 
     --accent-primary: #C4AE8D;
-    --accent-primary-hover: #DED5C7;
-    --accent-primary-text: #24201B;
+    --accent-primary-hover: #D5C9B7;
+    --accent-primary-text: #1E1A16;
 
-    --accent-soft: #463E34;
+    --accent-soft: #40382E;
     --accent-gold: #C4AE8D;
     --accent-tan: #A58C69;
 
-    --shadow-card: 0 4px 18px rgba(15, 12, 9, 0.28);
-    --shadow-shell: 0 14px 40px rgba(12, 10, 8, 0.42);
-    --shadow-modal: 0 24px 60px rgba(10, 8, 6, 0.58);
+    --shadow-card: 0 4px 18px rgba(10, 8, 6, 0.30);
+    --shadow-shell: 0 14px 40px rgba(8, 6, 4, 0.44);
+    --shadow-modal: 0 24px 60px rgba(6, 4, 2, 0.60);
 
     --chart-primary: #C4AE8D;
     --chart-secondary: #A58C69;
     --chart-gold: #5A5043;
-    --chart-grid: #3D362D;
-    --chart-axis: #C4AE8D;
-    --chart-tooltip-bg: #2F2A23;
+    --chart-grid: #3B342B;
+    --chart-axis: #D5C9B7;
+    --chart-tooltip-bg: #29241E;
     --chart-tooltip-border: #4B4338;
 
     color-scheme: dark;

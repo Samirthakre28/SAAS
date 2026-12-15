@@ -34,6 +34,13 @@ const startServer = async () => {
 
   process.on('SIGINT', () => handleExit('SIGINT'))
   process.on('SIGTERM', () => handleExit('SIGTERM'))
+  process.on('unhandledRejection', (reason) => {
+    const msg = reason instanceof Error ? reason.message : 'Unhandled rejection'
+    console.error('⚠️ Unhandled promise rejection:', msg)
+  })
 }
 
-startServer()
+startServer().catch((err) => {
+  console.error('❌ Fatal server startup error:', err.message)
+  process.exit(1)
+})

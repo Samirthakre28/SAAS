@@ -1,9 +1,14 @@
 import {
+  ActivityEvent,
   FocusSession,
+  Friendship,
+  Goal,
+  Habit,
   HabitLog,
   Task,
   User,
-  UserAchievement
+  UserAchievement,
+  XpLedger
 } from '../models/index.js'
 import { isValidTimeZone } from '../utils/date.js'
 import { AppError } from '../utils/errors.js'
@@ -55,6 +60,10 @@ export const getUserProfileWithStats = async (userId) => {
 }
 
 export const updateUserProfile = async (userId, payload = {}) => {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new AppError('Request body must be a JSON object', 400, 'VALIDATION_ERROR')
+  }
+
   const allowedTopLevel = [
     'displayName',
     'username',
@@ -64,7 +73,8 @@ export const updateUserProfile = async (userId, payload = {}) => {
     'academicYear',
     'timezone',
     'visibility',
-    'preferences'
+    'preferences',
+    'onboardingCompleted'
   ]
 
   const unexpectedKeys = Object.keys(payload).filter((k) => !allowedTopLevel.includes(k))
@@ -157,7 +167,25 @@ export const updateUserProfile = async (userId, payload = {}) => {
     user.visibility = payload.visibility
   }
 
-  if (payload.preferences !== undefined && typeof payload.preferences === 'object') {
+  if (payload.preferences !== undefined) {
+    if (!payload.preferences || typeof payload.preferences !== 'object' || Array.isArray(payload.preferences)) {
+      throw new AppError('preferences must be a JSON object', 400, 'INVALID_PREFERENCE')
+    }
+    const allowedPrefKeys = new Set([
+      'focusAreas',
+      'theme',
+      'weekStartsOn',
+      'leaderboardOptIn',
+      'notificationsEnabled'
+    ])
+    const unexpectedPrefKeys = Object.keys(payload.preferences).filter((k) => !allowedPrefKeys.has(k))
+    if (unexpectedPrefKeys.length > 0) {
+      throw new AppError(
+        `Unexpected preference fields: ${unexpectedPrefKeys.join(', ')}`,
+        400,
+        'UNEXPECTED_FIELDS'
+      )
+    }
     const prefs = payload.preferences
     if (prefs.weekStartsOn !== undefined) {
       const normalizedStart = String(prefs.weekStartsOn).trim().toLowerCase()
@@ -172,13 +200,27 @@ export const updateUserProfile = async (userId, payload = {}) => {
     if (prefs.notificationsEnabled !== undefined) {
       user.preferences.notificationsEnabled = Boolean(prefs.notificationsEnabled)
     }
-    if (Array.isArray(prefs.focusAreas)) {
+    if (prefs.theme !== undefined) {
+      const normalizedTheme = String(prefs.theme).trim().toLowerCase()
+      if (!['light', 'dark', 'system'].includes(normalizedTheme)) {
+        throw new AppError('theme must be light, dark, or system', 400, 'INVALID_PREFERENCE')
+      }
+      user.preferences.theme = normalizedTheme
+    }
+    if (prefs.focusAreas !== undefined) {
+      if (!Array.isArray(prefs.focusAreas)) {
+        throw new AppError('focusAreas must be an array', 400, 'INVALID_PREFERENCE')
+      }
       const validAreas = ['academics', 'coding', 'fitness', 'growth', 'health']
       const filtered = prefs.focusAreas.filter((a) => validAreas.includes(a))
       if (filtered.length > 0) {
         user.preferences.focusAreas = filtered
       }
     }
+  }
+
+  if (payload.onboardingCompleted !== undefined) {
+    user.onboardingCompleted = Boolean(payload.onboardingCompleted)
   }
 
   await user.save()
@@ -206,8 +248,19 @@ export const changeUserPassword = async (userId, { currentPassword, newPassword 
   }
 
   user.passwordHash = await hashPassword(newPassword)
+  user.passwordChangedAt = new Date()
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1
+  user.passwordResetTokenHash = null
+  user.passwordResetExpiresAt = null
   await user.save()
-  return { updated: true }
+  return {
+    updated: true,
+    sessionUser: {
+      id: user._id.toString(),
+      role: user.role,
+      tokenVersion: user.tokenVersion
+    }
+  }
 }
 
 export const deactivateUserAccount = async (userId, { password }) => {
@@ -226,13 +279,82 @@ export const deactivateUserAccount = async (userId, { password }) => {
   }
 
   user.isActive = false
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1
+  user.passwordResetTokenHash = null
+  user.passwordResetExpiresAt = null
+  user.emailVerificationTokenHash = null
+  user.emailVerificationExpiresAt = null
   await user.save()
   return { deactivated: true }
+}
+
+/**
+ * Permanently deletes personal productivity data for the authenticated user,
+ * schedules account erasure metadata (30-day window), and preserves legal
+ * Subscription/Payment audit records without touching any other user's data.
+ */
+export const deleteUserAccount = async (userId, { password, confirmationText } = {}) => {
+  if (!password) {
+    throw new AppError('Password confirmation is required to delete your account', 400, 'VALIDATION_ERROR')
+  }
+  if (String(confirmationText || '').trim() !== 'DELETE') {
+    throw new AppError('Please type DELETE to confirm permanent account deletion', 400, 'CONFIRMATION_REQUIRED')
+  }
+
+  const user = await User.findById(userId).select('+passwordHash')
+  if (!user || !user.isActive) {
+    throw new AppError('User account not found', 404, 'USER_NOT_FOUND')
+  }
+
+  const matches = await comparePassword(password, user.passwordHash)
+  if (!matches) {
+    throw new AppError('Incorrect password confirmation', 401, 'INVALID_PASSWORD')
+  }
+
+  const now = new Date()
+  const scheduledDeletionAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+
+  // Remove personal productivity & social records owned by this user; preserve Subscription & Payment legal records
+  await Promise.all([
+    HabitLog.deleteMany({ userId }),
+    Habit.deleteMany({ userId }),
+    Task.deleteMany({ userId }),
+    Goal.deleteMany({ userId }),
+    FocusSession.deleteMany({ userId }),
+    ActivityEvent.deleteMany({ userId }),
+    XpLedger.deleteMany({ userId }),
+    UserAchievement.deleteMany({ userId }),
+    Friendship.deleteMany({ $or: [{ requesterId: userId }, { addresseeId: userId }] })
+  ])
+
+  user.isActive = false
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1
+  user.passwordResetTokenHash = null
+  user.passwordResetExpiresAt = null
+  user.emailVerificationTokenHash = null
+  user.emailVerificationExpiresAt = null
+  user.deletionRequestedAt = now
+  user.scheduledDeletionAt = scheduledDeletionAt
+  user.bio = ''
+  user.institution = ''
+  user.degree = ''
+  user.academicYear = ''
+  user.visibility = 'private'
+  user.preferences.leaderboardOptIn = false
+  await user.save()
+
+  return {
+    deleted: true,
+    deletionRequestedAt: now,
+    scheduledDeletionAt,
+    retainedForLegalCompliance: ['subscriptions', 'payments']
+  }
 }
 
 export default {
   getUserProfileWithStats,
   updateUserProfile,
   changeUserPassword,
-  deactivateUserAccount
+  deactivateUserAccount,
+  deleteUserAccount
 }

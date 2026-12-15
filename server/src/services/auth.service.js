@@ -1,3 +1,5 @@
+import crypto from 'node:crypto'
+import { config } from '../config/env.js'
 import { User } from '../models/index.js'
 import { AppError } from '../utils/errors.js'
 import { comparePassword, hashPassword, validatePassword } from '../utils/password.js'
@@ -42,6 +44,7 @@ export const sanitizeUser = (user) => {
     },
     subscriptionStatus: userObj.subscriptionStatus || 'free',
     isEmailVerified: Boolean(userObj.isEmailVerified),
+    onboardingCompleted: Boolean(userObj.onboardingCompleted),
     lastLoginAt: userObj.lastLoginAt || null,
     createdAt: userObj.createdAt,
     updatedAt: userObj.updatedAt
@@ -151,7 +154,7 @@ export const registerUser = async (input) => {
       }
     })
 
-    return { user: sanitizeUser(newUser) }
+    return { user: sanitizeUser(newUser), tokenVersion: newUser.tokenVersion ?? 0 }
   } catch (error) {
     // 5. Handle potential concurrent race condition where duplicate was inserted between check & create
     if (error.code === 11000) {
@@ -214,7 +217,7 @@ export const loginUser = async ({ email, password }) => {
   user.lastLoginAt = new Date()
   await user.save({ validateBeforeSave: false })
 
-  return { user: sanitizeUser(user) }
+  return { user: sanitizeUser(user), tokenVersion: user.tokenVersion ?? 0 }
 }
 
 /**
@@ -240,11 +243,151 @@ export const getCurrentUser = async (userId) => {
   return sanitizeUser(user)
 }
 
+const hashOneTimeToken = (rawToken) => {
+  return crypto.createHash('sha256').update(String(rawToken)).digest('hex')
+}
+
+/**
+ * Generates a single-use expiring password reset token hash without exposing
+ * whether the email address exists. Never stores or logs raw tokens.
+ */
+export const requestPasswordReset = async ({ email } = {}) => {
+  const genericResponse = {
+    accepted: true,
+    message: 'If an account with that email exists, password reset instructions have been prepared.'
+  }
+
+  if (!email || typeof email !== 'string') {
+    return genericResponse
+  }
+
+  const normalizedEmail = email.trim().toLowerCase()
+  if (!emailRegex.test(normalizedEmail)) {
+    return genericResponse
+  }
+
+  const user = await User.findOne({ email: normalizedEmail, isActive: true }).select(
+    '+passwordResetTokenHash +passwordResetExpiresAt'
+  )
+  if (!user) {
+    return genericResponse
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex')
+  user.passwordResetTokenHash = hashOneTimeToken(rawToken)
+  user.passwordResetExpiresAt = new Date(Date.now() + 30 * 60 * 1000) // 30 minutes
+  await user.save({ validateBeforeSave: false })
+
+  return {
+    ...genericResponse,
+    _internalTokenForTesting:
+      process.env.NODE_ENV === 'test' && config.env !== 'production' ? rawToken : undefined
+  }
+}
+
+/**
+ * Resets a user's password using a valid single-use reset token.
+ */
+export const resetPasswordWithToken = async ({ token, newPassword } = {}) => {
+  if (!token || typeof token !== 'string' || !token.trim()) {
+    throw AppError.badRequest('Reset token is required.')
+  }
+
+  const strength = validatePassword(newPassword)
+  if (!strength.isValid) {
+    throw AppError.badRequest(strength.error || 'Invalid password.')
+  }
+
+  const tokenHash = hashOneTimeToken(token.trim())
+  const user = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpiresAt: { $gt: new Date() },
+    isActive: true
+  }).select('+passwordHash +passwordResetTokenHash +passwordResetExpiresAt')
+
+  if (!user) {
+    throw AppError.badRequest('Password reset link is invalid or has expired.')
+  }
+
+  user.passwordHash = await hashPassword(newPassword)
+  user.passwordResetTokenHash = null
+  user.passwordResetExpiresAt = null
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1
+  user.passwordChangedAt = new Date()
+  await user.save()
+
+  return { reset: true }
+}
+
+/**
+ * Generates a single-use expiring email verification token hash for the authenticated user.
+ */
+export const requestEmailVerification = async (userId) => {
+  const user = await User.findById(userId).select(
+    '+emailVerificationTokenHash +emailVerificationExpiresAt'
+  )
+  if (!user || !user.isActive) {
+    throw AppError.notFound('User account not found.')
+  }
+  if (user.isEmailVerified) {
+    return {
+      alreadyVerified: true,
+      message: 'Your email address is already verified.'
+    }
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex')
+  user.emailVerificationTokenHash = hashOneTimeToken(rawToken)
+  user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
+  await user.save({ validateBeforeSave: false })
+
+  return {
+    alreadyVerified: false,
+    message: 'Verification instructions have been prepared for your account email.',
+    _internalTokenForTesting:
+      process.env.NODE_ENV === 'test' && config.env !== 'production' ? rawToken : undefined
+  }
+}
+
+/**
+ * Verifies a user's email address using a valid single-use token.
+ */
+export const verifyEmailWithToken = async ({ token } = {}) => {
+  if (!token || typeof token !== 'string' || !token.trim()) {
+    throw AppError.badRequest('Verification token is required.')
+  }
+
+  const tokenHash = hashOneTimeToken(token.trim())
+  const user = await User.findOne({
+    emailVerificationTokenHash: tokenHash,
+    emailVerificationExpiresAt: { $gt: new Date() },
+    isActive: true
+  }).select('+emailVerificationTokenHash +emailVerificationExpiresAt')
+
+  if (!user) {
+    throw AppError.badRequest('Verification link is invalid or has expired.')
+  }
+
+  user.isEmailVerified = true
+  user.emailVerificationTokenHash = null
+  user.emailVerificationExpiresAt = null
+  await user.save({ validateBeforeSave: false })
+
+  return {
+    verified: true,
+    user: sanitizeUser(user)
+  }
+}
+
 export default {
   sanitizeUser,
   validateRegistrationInput,
   registerUser,
   loginUser,
-  getCurrentUser
+  getCurrentUser,
+  requestPasswordReset,
+  resetPasswordWithToken,
+  requestEmailVerification,
+  verifyEmailWithToken
 }
 

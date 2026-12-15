@@ -10,6 +10,19 @@ export const FOCUS_DAILY_XP_CAP = 60
 export const DEFAULT_DAILY_FOCUS_TARGET_MINUTES = 200
 const SERVER_CLOCK_JITTER_SECONDS = 5
 
+export const computeActiveElapsedSeconds = (session, now = new Date()) => {
+  if (!session?.startedAt) return 0
+  const totalSpan = Math.max(
+    0,
+    Math.floor((now.getTime() - new Date(session.startedAt).getTime()) / 1000)
+  )
+  const ongoingPauseSpan =
+    session.isPaused && session.pausedAt
+      ? Math.max(0, Math.floor((now.getTime() - new Date(session.pausedAt).getTime()) / 1000))
+      : 0
+  return Math.max(0, totalSpan - (session.totalPausedSeconds || 0) - ongoingPauseSpan)
+}
+
 export const sanitizeFocusSession = (doc) => {
   if (!doc) return null
   const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc }
@@ -22,6 +35,13 @@ export const sanitizeFocusSession = (doc) => {
     mode: obj.mode,
     startedAt: obj.startedAt,
     endedAt: obj.endedAt || null,
+    isPaused: Boolean(obj.isPaused),
+    pausedAt: obj.pausedAt || null,
+    totalPausedSeconds: obj.totalPausedSeconds ?? 0,
+    elapsedActiveSeconds:
+      obj.status === 'in_progress'
+        ? computeActiveElapsedSeconds(obj)
+        : obj.actualDurationSeconds ?? 0,
     targetDurationSeconds: obj.targetDurationSeconds,
     actualDurationSeconds: obj.actualDurationSeconds ?? 0,
     actualFocusMinutes: obj.actualFocusMinutes ?? 0,
@@ -91,10 +111,12 @@ export const completeFocusSession = async ({ userId, sessionId, payload = {} }) 
   }
 
   const now = new Date()
-  const serverElapsedSeconds = Math.max(
-    0,
-    Math.floor((now.getTime() - new Date(existing.startedAt).getTime()) / 1000)
-  )
+  const serverElapsedSeconds = computeActiveElapsedSeconds(existing, now)
+  const ongoingPauseSpan =
+    existing.isPaused && existing.pausedAt
+      ? Math.max(0, Math.floor((now.getTime() - new Date(existing.pausedAt).getTime()) / 1000))
+      : 0
+  const finalTotalPausedSeconds = (existing.totalPausedSeconds || 0) + ongoingPauseSpan
 
   let verifiedSeconds
   if (payload.elapsedSeconds !== undefined) {
@@ -130,6 +152,9 @@ export const completeFocusSession = async ({ userId, sessionId, payload = {} }) 
         $set: {
           status: 'completed',
           endedAt: now,
+          isPaused: false,
+          pausedAt: null,
+          totalPausedSeconds: finalTotalPausedSeconds,
           label: nextLabel,
           durationSeconds: verifiedSeconds,
           actualDurationSeconds: verifiedSeconds,
@@ -254,7 +279,58 @@ export const cancelFocusSession = async ({ userId, sessionId }) => {
 
   existing.status = 'discarded'
   existing.endedAt = new Date()
+  existing.isPaused = false
+  existing.pausedAt = null
   existing.isValidForScoring = false
+  await existing.save()
+
+  return sanitizeFocusSession(existing)
+}
+
+/**
+ * Pauses an active `in_progress` focus session on the server.
+ */
+export const pauseFocusSession = async ({ userId, sessionId }) => {
+  const existing = await FocusSession.findOne({ _id: sessionId, userId })
+  if (!existing) {
+    throw AppError.notFound('Focus session not found.')
+  }
+  if (existing.status !== 'in_progress') {
+    throw AppError.badRequest('Only active focus sessions can be paused.')
+  }
+  if (existing.isPaused) {
+    return sanitizeFocusSession(existing)
+  }
+
+  existing.isPaused = true
+  existing.pausedAt = new Date()
+  await existing.save()
+
+  return sanitizeFocusSession(existing)
+}
+
+/**
+ * Resumes a paused `in_progress` focus session and records accumulated paused seconds.
+ */
+export const resumeFocusSession = async ({ userId, sessionId }) => {
+  const existing = await FocusSession.findOne({ _id: sessionId, userId })
+  if (!existing) {
+    throw AppError.notFound('Focus session not found.')
+  }
+  if (existing.status !== 'in_progress') {
+    throw AppError.badRequest('Only active focus sessions can be resumed.')
+  }
+  if (!existing.isPaused) {
+    return sanitizeFocusSession(existing)
+  }
+
+  const now = new Date()
+  const pauseSpan = existing.pausedAt
+    ? Math.max(0, Math.floor((now.getTime() - new Date(existing.pausedAt).getTime()) / 1000))
+    : 0
+  existing.totalPausedSeconds = (existing.totalPausedSeconds || 0) + pauseSpan
+  existing.isPaused = false
+  existing.pausedAt = null
   await existing.save()
 
   return sanitizeFocusSession(existing)
@@ -358,6 +434,8 @@ export default {
   DEFAULT_DAILY_FOCUS_TARGET_MINUTES,
   sanitizeFocusSession,
   startFocusSession,
+  pauseFocusSession,
+  resumeFocusSession,
   completeFocusSession,
   cancelFocusSession,
   getFocusSessions,

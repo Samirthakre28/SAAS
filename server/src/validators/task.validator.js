@@ -247,7 +247,7 @@ export const validateListTasksQuery = (query = {}, userTimeZone) => {
     category,
     priority,
     date,
-    search: typeof query.search === 'string' ? query.search.trim() : '',
+    search: typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '',
     timeZone: query.timezone ? query.timezone.trim() : undefined
   }
 }

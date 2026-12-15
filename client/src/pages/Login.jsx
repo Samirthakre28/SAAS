@@ -3,12 +3,13 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Lock, Mail, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
 import { useAuth } from '../hooks/useAuth.js'
+import { getSafeRedirectPath } from '../utils/constants.js'
 
 export const Login = () => {
   const { login, isAuthenticated, isLoading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTo = location.state?.from?.pathname || '/overview'
+  const redirectTo = getSafeRedirectPath(location.state?.from?.pathname, '/overview')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -97,7 +98,7 @@ export const Login = () => {
           <div className="flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" />
             <p className="text-[11px] leading-relaxed">
-              Password recovery is disabled in this demonstration environment. Live password reset emails will be enabled when the auth service is wired.
+              Self-service password recovery is not currently enabled. Please sign in with your registered password or contact support.
             </p>
           </div>
           <button
@@ -139,7 +140,7 @@ export const Login = () => {
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.email
                   ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                  : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
               }`}
             />
           </div>
@@ -160,13 +161,12 @@ export const Login = () => {
             >
               Password
             </label>
-            <button
-              type="button"
-              onClick={() => setShowForgotNotice(true)}
-              className="text-xs text-[var(--text-primary)] hover:underline"
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
             >
               Forgot Password?
-            </button>
+            </Link>
           </div>
           <div className="relative">
             <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -187,7 +187,7 @@ export const Login = () => {
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.password
                   ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                  : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
               }`}
             />
             <button

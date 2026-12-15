@@ -28,6 +28,19 @@ import { focusApi, tasksApi, getApiErrorMessage } from '../services/api.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
+const getPrefsKey = (userId) =>
+  userId ? `eupresia_preferences_${userId}` : 'eupresia_preferences_guest'
+
+const readFocusPreferences = (userId) => {
+  try {
+    const raw = localStorage.getItem(getPrefsKey(userId))
+    if (!raw) return {}
+    return JSON.parse(raw) || {}
+  } catch {
+    return {}
+  }
+}
+
 const PRESETS = [
   { id: 'pomodoro_25', label: 'Pomodoro', durationMinutes: 25, type: 'focus', icon: Brain },
   { id: 'pomodoro_50', label: 'Deep Work', durationMinutes: 50, type: 'focus', icon: Target },
@@ -35,15 +48,23 @@ const PRESETS = [
 ]
 
 const BREAK_PRESETS = [
-  { id: 'short_break', label: 'Short Break (5m)', durationMinutes: 5, icon: Coffee },
-  { id: 'long_break', label: 'Long Break (15m)', durationMinutes: 15, icon: Coffee }
+  { id: 'short_break', label: 'Short Break', durationMinutes: 5, icon: Coffee },
+  { id: 'long_break', label: 'Long Break', durationMinutes: 15, icon: Coffee }
 ]
 
 export const FocusMode = () => {
-  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const { user: authUser, isAuthenticated, isLoading: isAuthLoading } = useAuth()
   const { requireAuthOrPrompt, consumePendingAction } = useGuestAuth()
-  const [selectedPreset, setSelectedPreset] = useState(PRESETS[0])
-  const [customMinutes, setCustomMinutes] = useState(30)
+  const savedPrefs = useMemo(() => readFocusPreferences(authUser?.id), [authUser?.id])
+  const defaultFocusMins = Math.max(10, Math.min(120, Number(savedPrefs.focusDurationMinutes) || 25))
+  const [selectedPreset, setSelectedPreset] = useState(() =>
+    defaultFocusMins === 25
+      ? PRESETS[0]
+      : defaultFocusMins === 50
+      ? PRESETS[1]
+      : { ...PRESETS[2], durationMinutes: defaultFocusMins }
+  )
+  const [customMinutes, setCustomMinutes] = useState(defaultFocusMins === 25 || defaultFocusMins === 50 ? 30 : defaultFocusMins)
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false)
 
   // Persisted active focus session from backend
@@ -61,11 +82,13 @@ export const FocusMode = () => {
       : selectedPreset.durationMinutes * 60
   }, [activeSession, selectedPreset, customMinutes])
 
-  const [timeLeft, setTimeLeft] = useState(25 * 60)
+  const [timeLeft, setTimeLeft] = useState(defaultFocusMins * 60)
   const [isRunning, setIsRunning] = useState(false)
   const [isBreakMode, setIsBreakMode] = useState(false)
   const [sessionLabel, setSessionLabel] = useState('Deep Work Study Block')
-  const [soundEnabled, setSoundEnabled] = useState(true)
+  const [soundEnabled, setSoundEnabled] = useState(
+    typeof savedPrefs.soundAlerts === 'boolean' ? savedPrefs.soundAlerts : true
+  )
 
   // Completion Modal & Mutation States
   const [isCompletionModalOpen, setIsCompletionModalOpen] = useState(false)
@@ -115,13 +138,16 @@ export const FocusMode = () => {
       if (serverActive) {
         setActiveSession(serverActive)
         setSessionLabel(serverActive.label || 'Deep Work')
-        const elapsed = Math.max(
-          0,
-          Math.floor((Date.now() - new Date(serverActive.startedAt).getTime()) / 1000)
-        )
+        const elapsed =
+          typeof serverActive.elapsedActiveSeconds === 'number'
+            ? serverActive.elapsedActiveSeconds
+            : Math.max(
+                0,
+                Math.floor((Date.now() - new Date(serverActive.startedAt).getTime()) / 1000)
+              )
         const remaining = Math.max(0, serverActive.targetDurationSeconds - elapsed)
         setTimeLeft(remaining)
-        setIsRunning(remaining > 0)
+        setIsRunning(!serverActive.isPaused && remaining > 0)
         if (remaining === 0) {
           setIsCompletionModalOpen(true)
         }
@@ -139,9 +165,16 @@ export const FocusMode = () => {
   useEffect(() => {
     if (isAuthLoading) return
     if (!isAuthenticated) {
-      setSessions([])
-      setStats({ todayMinutes: 0, todaySessions: 0, weeklyMinutes: 0, todayFocusXp: 0, dailyFocusXpCap: 60 })
-      setTasks([])
+      setRecentSessions([])
+      setStats({
+        todayMinutes: 0,
+        todaySessionsCount: 0,
+        targetMinutes: 200,
+        focusStreak: 0,
+        todayXpEarned: 0,
+        dailyXpCap: 60
+      })
+      setPendingTasks([])
       setActiveSession(null)
       setPageError('')
       setIsLoading(false)
@@ -239,7 +272,28 @@ export const FocusMode = () => {
     }
 
     if (activeSession) {
-      setIsRunning((prev) => !prev)
+      setIsMutating(true)
+      try {
+        const res = isRunning
+          ? await focusApi.pause(activeSession.id)
+          : await focusApi.resume(activeSession.id)
+        const updatedSession = res.data?.data?.session
+        if (updatedSession) {
+          setActiveSession(updatedSession)
+          const remaining = Math.max(
+            0,
+            updatedSession.targetDurationSeconds - (updatedSession.elapsedActiveSeconds || 0)
+          )
+          setTimeLeft(remaining)
+          setIsRunning(!updatedSession.isPaused && remaining > 0)
+        } else {
+          setIsRunning((prev) => !prev)
+        }
+      } catch (err) {
+        setPageError(getApiErrorMessage(err, 'Unable to update focus timer state.'))
+      } finally {
+        setIsMutating(false)
+      }
       return
     }
 
@@ -515,11 +569,11 @@ export const FocusMode = () => {
               onClick={() => handleSelectPreset(preset)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 isSelected
-                  ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)]'
-                  : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
+                  : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-active)]'
               }`}
             >
-              <PresetIcon className={`w-3.5 h-3.5 ${isSelected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-secondary)]'}`} />
+              <PresetIcon className={`w-3.5 h-3.5 ${isSelected ? 'text-[var(--accent-primary-text)]' : 'text-[var(--text-secondary)]'}`} />
               <span>{displayLabel}</span>
             </button>
           )

@@ -5,15 +5,29 @@ import helmet from 'helmet'
 import { config } from './config/env.js'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
 import { apiRateLimiter } from './middleware/rateLimiter.js'
+import { createCsrfProtection, sanitizeInputs } from './middleware/security.middleware.js'
 import apiRouter from './routes/index.js'
+import { AppError } from './utils/errors.js'
 
 const app = express()
+
+// Disable framework fingerprinting header
+app.disable('x-powered-by')
 
 // Trust first reverse proxy (Render / Vercel / Nginx) for accurate IP rate limiting & HTTPS cookies
 app.set('trust proxy', 1)
 
-// Security headers
-app.use(helmet())
+// Security headers via Helmet
+app.use(
+  helmet({
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    hsts:
+      config.env === 'production'
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false
+  })
+)
 
 // Cross-Origin Resource Sharing (supports comma-separated CLIENT_URL origins)
 const allowedOrigins = String(config.clientUrl || 'http://localhost:5173')
@@ -27,28 +41,44 @@ app.use(
       // Allow server-to-server / curl / health checks with no Origin header
       if (!origin) return callback(null, true)
       if (allowedOrigins.includes(origin)) return callback(null, true)
-      return callback(new Error(`CORS origin not allowed: ${origin}`), false)
+      return callback(AppError.forbidden(`CORS origin not allowed: ${origin}`, 'CORS_ORIGIN_FORBIDDEN'), false)
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-razorpay-signature']
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-CSRF-Token',
+      'X-Requested-With',
+      'x-razorpay-signature'
+    ],
+    exposedHeaders: ['X-CSRF-Token']
   })
 )
 
-// Request parsing (preserve rawBody buffer for webhook HMAC signature verification)
+// Request parsing with tight payload cap (preserve rawBody buffer for webhook HMAC verification)
 app.use(
   express.json({
-    limit: '10mb',
+    limit: '100kb',
     verify: (req, res, buf) => {
       req.rawBody = buf
     }
   })
 )
-app.use(express.urlencoded({ extended: true, limit: '10mb' }))
+app.use(express.urlencoded({ extended: true, limit: '100kb' }))
 app.use(cookieParser())
 
-// Rate limiting for API endpoints
-app.use('/api', apiRateLimiter)
+// Reject MongoDB operator injection / prototype pollution keys & enforce CSRF protection
+app.use(sanitizeInputs)
+app.use(createCsrfProtection(allowedOrigins))
+
+// Rate limiting for API endpoints (exempt lightweight uptime health probe)
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' || req.path === '/health/') {
+    return next()
+  }
+  return apiRateLimiter(req, res, next)
+})
 
 // API routes
 app.use('/api', apiRouter)

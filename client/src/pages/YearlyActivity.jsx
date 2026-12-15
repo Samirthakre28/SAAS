@@ -27,21 +27,21 @@ const FALLBACK_CURRENT_YEAR = new Date().getUTCFullYear()
 
 const getIntensityClasses = (level, isFuture = false) => {
   if (isFuture) {
-    return 'bg-[var(--bg-secondary)] border border-dashed border-[var(--border-default)] opacity-40 cursor-not-allowed'
+    return 'bg-[#E3DACB]/70 dark:bg-[#342E26] border border-dashed border-[#CBBBA5] dark:border-[#4A4137] opacity-60 cursor-not-allowed'
   }
   switch (level) {
     case 0:
-      return 'bg-[#F0EADF] dark:bg-[#3A342B] border border-[#DED5C7] dark:border-[#4B4338] hover:border-[#A58C69]'
+      return 'bg-[#E5D9C7] dark:bg-[#342E26] border border-[#CBBBA5] dark:border-[#4A4137] hover:border-[#927858]'
     case 1:
-      return 'bg-[#E5DAC8] dark:bg-[#4B4338] border border-[#DED5C7] dark:border-[#6A5F51] hover:border-[#A58C69]'
+      return 'bg-[#D0BFA5] dark:bg-[#4B4034] border border-[#BFA98C] dark:border-[#6A5A49] hover:border-[#66533F]'
     case 2:
-      return 'bg-[#C4AE8D] dark:bg-[#918575] border border-[#A58C69] dark:border-[#C4AE8D] hover:border-[#514638]'
+      return 'bg-[#B69D7D] dark:bg-[#7A6650] border border-[#A08667] dark:border-[#927858] hover:border-[#4D3D2D]'
     case 3:
-      return 'bg-[#A58C69] dark:bg-[#C4AE8D] border border-[#918575] dark:border-[#F8F5EF] hover:border-[#514638]'
+      return 'bg-[#927858] dark:bg-[#A58C69] border border-[#7C6447] dark:border-[#D0BFA5] hover:border-[#382F25]'
     case 4:
-      return 'bg-[#514638] dark:bg-[#F8F5EF] border border-[#514638] dark:border-[#F8F5EF] hover:border-[#A58C69]'
+      return 'bg-[#66533F] dark:bg-[#D0BFA5] border border-[#4D3D2D] dark:border-[#FAF8F3] hover:border-[#382F25]'
     default:
-      return 'bg-[#F0EADF] dark:bg-[#3A342B] border border-[#DED5C7] dark:border-[#4B4338]'
+      return 'bg-[#E5D9C7] dark:bg-[#342E26] border border-[#CBBBA5] dark:border-[#4A4137]'
   }
 }
 
@@ -294,19 +294,19 @@ export const YearlyActivity = () => {
           )}
 
           {/* 3. 365-Day Activity Heatmap Card */}
-          <Card className="p-6 relative">
+          <Card className="p-6 relative bg-[#F1EADF] dark:bg-[#29241E] border-[#CBBBA5] dark:border-[#4A4137]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
-                <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
+                <h3 className="text-base font-bold text-[#382F25] dark:text-[#FAF8F3] tracking-tight">
                   Consistency Heatmap ({displayYear})
                 </h3>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                <p className="text-xs text-[#695A49] dark:text-[#D5C9B7] mt-0.5">
                   Click any cell to inspect verified ActivityEvents
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] bg-[var(--bg-secondary)] border border-[var(--border-default)] px-3 py-1.5 rounded-xl">
-                <span className="text-[11px] font-semibold text-[var(--text-muted)]">Less</span>
+              <div className="flex items-center gap-2 text-xs text-[#695A49] dark:text-[#D5C9B7] bg-[#E3DACB] dark:bg-[#342E26] border border-[#CBBBA5] dark:border-[#4A4137] px-3 py-1.5 rounded-xl">
+                <span className="text-[11px] font-semibold text-[#695A49] dark:text-[#D5C9B7]">Less</span>
                 {[
                   { level: 0, label: 'No activity (0 actions)' },
                   { level: 1, label: 'Low (1–2 actions)' },
@@ -316,43 +316,58 @@ export const YearlyActivity = () => {
                 ].map((item) => (
                   <div
                     key={item.level}
-                    className={`w-3.5 h-3.5 rounded-sm ${getIntensityClasses(item.level)} transition-transform hover:scale-125`}
+                    className={`w-3.5 h-3.5 rounded-[3px] ${getIntensityClasses(item.level)} transition-transform hover:scale-125`}
                     title={item.label}
                   />
                 ))}
-                <span className="text-[11px] font-semibold text-[var(--text-muted)]">More</span>
+                <span className="text-[11px] font-semibold text-[#695A49] dark:text-[#D5C9B7]">More</span>
               </div>
             </div>
 
-            <div className="overflow-x-auto pb-4 scrollbar-none">
-              <div className="min-w-[740px]">
-                <div className="flex text-[11px] font-semibold text-[var(--text-secondary)] mb-2 pl-7 relative h-4">
-                  {monthOffsets.map((mo) => (
-                    <span
-                      key={mo.month}
-                      className="absolute"
-                      style={{ left: `${mo.weekIndex * 14.5 + 28}px` }}
-                    >
-                      {mo.month}
-                    </span>
-                  ))}
+            <div className="overflow-x-auto pb-3">
+              <div className="min-w-[680px] lg:min-w-0 w-full">
+                {/* Synchronized Month Labels Grid */}
+                <div className="flex items-end gap-2 mb-2">
+                  <div className="w-7 shrink-0" aria-hidden="true" />
+                  <div
+                    className="grid gap-[3px] flex-1 text-[11px] font-semibold text-[#695A49] dark:text-[#D5C9B7]"
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.max(1, weekColumns.length)}, minmax(0, 1fr))`
+                    }}
+                  >
+                    {monthOffsets.map((mo) => (
+                      <span
+                        key={mo.month}
+                        style={{ gridColumnStart: mo.weekIndex + 1 }}
+                        className="whitespace-nowrap leading-none"
+                      >
+                        {mo.month}
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex gap-2">
-                  <div className="flex flex-col justify-between py-0.5 text-[9px] font-semibold text-[var(--text-muted)] w-5 select-none shrink-0">
+                {/* Weekday Labels + 53-Week CSS Grid */}
+                <div className="flex items-stretch gap-2">
+                  <div className="grid grid-rows-7 gap-[3px] w-7 shrink-0 text-[9px] font-semibold text-[#695A49] dark:text-[#B0A28F] select-none">
                     {WEEKDAY_LABELS.map((label, idx) => (
-                      <span key={idx} className="h-3.5 leading-none flex items-center">
+                      <span key={idx} className="flex items-center leading-none">
                         {label}
                       </span>
                     ))}
                   </div>
 
-                  <div className="flex gap-1.5 flex-1">
+                  <div
+                    className="grid gap-[3px] flex-1"
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.max(1, weekColumns.length)}, minmax(0, 1fr))`
+                    }}
+                  >
                     {weekColumns.map((week, wIdx) => (
-                      <div key={wIdx} className="flex flex-col gap-1.5">
+                      <div key={wIdx} className="grid grid-rows-7 gap-[3px]">
                         {week.map((dayItem, dIdx) => {
                           if (!dayItem) {
-                            return <div key={`empty-${dIdx}`} className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                            return <div key={`empty-${dIdx}`} className="w-full aspect-square" />
                           }
 
                           const isSelected = selectedDate?.date === dayItem.date
@@ -366,14 +381,15 @@ export const YearlyActivity = () => {
                               type="button"
                               onClick={() => setSelectedDate(dayItem)}
                               title={tooltipText}
-                              className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-sm transition-all transform cursor-pointer relative ${getIntensityClasses(
+                              aria-label={tooltipText}
+                              className={`w-full aspect-square rounded-[3px] transition-transform cursor-pointer relative ${getIntensityClasses(
                                 dayItem.intensityLevel,
                                 dayItem.isFuture
                               )} ${
                                 isSelected
-                                  ? 'ring-2 ring-white scale-125 z-20 shadow-md'
+                                  ? 'ring-2 ring-[#382F25] dark:ring-[#FAF8F3] scale-115 z-20'
                                   : dayItem.isToday
-                                  ? 'ring-2 ring-emerald-400 ring-offset-1 ring-offset-slate-950 scale-110 z-10'
+                                  ? 'ring-2 ring-[#4D3D2D] dark:ring-[#D0BFA5] ring-offset-1 ring-offset-[#F1EADF] dark:ring-offset-[#29241E] scale-105 z-10'
                                   : 'hover:scale-110'
                               }`}
                             />
@@ -386,9 +402,9 @@ export const YearlyActivity = () => {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] pt-4 border-t border-[var(--border-default)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#695A49] dark:text-[#B0A28F] pt-4 border-t border-[#CBBBA5] dark:border-[#4A4137]">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-sm border border-[var(--border-default)] ring-1 ring-emerald-400 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#E5D9C7] dark:bg-[#342E26] border border-[#CBBBA5] dark:border-[#4A4137] ring-1 ring-[#4D3D2D] dark:ring-[#D0BFA5] inline-block" />
                 <span>Outlined box marks today&apos;s date ({todayLocalDate})</span>
               </div>
               <span>Intensity = Habits + Tasks + (Focus Minutes ÷ 30)</span>

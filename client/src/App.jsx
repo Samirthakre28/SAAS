@@ -17,18 +17,24 @@ import { LoginRequiredModal } from './components/LoginRequiredModal'
 import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
 import { Register } from './pages/Register'
+import { ForgotPassword } from './pages/ForgotPassword'
+import { ResetPassword } from './pages/ResetPassword'
+import { VerifyEmail } from './pages/VerifyEmail'
 import { Onboarding } from './pages/Onboarding'
+import { PrivacyPolicy } from './pages/PrivacyPolicy'
+import { TermsOfService } from './pages/TermsOfService'
+import { Support } from './pages/Support'
 
 // EUPRESIA Core Module Pages
 import { Overview } from './pages/Overview'
 import { Habits } from './pages/Habits'
+import { Goals } from './pages/Goals'
 import { Planner } from './pages/Planner'
 import { FocusMode } from './pages/FocusMode'
 import { Analysis } from './pages/Analysis'
 import { YearlyActivity } from './pages/YearlyActivity'
 import { Friends } from './pages/Friends'
 import { Achievements } from './pages/Achievements'
-import { AiCoach } from './pages/AiCoach'
 import { Profile } from './pages/Profile'
 import { Settings } from './pages/Settings'
 
@@ -44,31 +50,36 @@ export const App = () => {
               <Route element={<RootLayout />}>
                 <Route index element={<Landing />} />
                 <Route path="onboarding" element={<Onboarding />} />
+                <Route path="privacy" element={<PrivacyPolicy />} />
+                <Route path="terms" element={<TermsOfService />} />
+                <Route path="support" element={<Support />} />
 
                 {/* Authentication Flow */}
                 <Route element={<AuthLayout />}>
                   <Route path="login" element={<Login />} />
                   <Route path="register" element={<Register />} />
+                  <Route path="forgot-password" element={<ForgotPassword />} />
+                  <Route path="reset-password" element={<ResetPassword />} />
+                  <Route path="verify-email" element={<VerifyEmail />} />
                 </Route>
 
                 {/* Guest-Accessible Application Exploration Routes */}
                 <Route element={<AppLayout />}>
                   <Route path="overview" element={<Overview />} />
                   <Route path="habits" element={<Habits />} />
+                  <Route path="goals" element={<Goals />} />
                   <Route path="planner" element={<Planner />} />
                   <Route path="focus" element={<FocusMode />} />
                   <Route path="analysis" element={<Analysis />} />
                   <Route path="yearly" element={<YearlyActivity />} />
                   <Route path="friends" element={<Friends />} />
                   <Route path="achievements" element={<Achievements />} />
-                  <Route path="coach" element={<AiCoach />} />
 
                   {/* Backward Compatibility Redirects */}
                   <Route path="dashboard" element={<Navigate to="/overview" replace />} />
                   <Route path="today" element={<Navigate to="/planner" replace />} />
                   <Route path="calendar" element={<Navigate to="/yearly" replace />} />
                   <Route path="analytics" element={<Navigate to="/analysis" replace />} />
-                  <Route path="goals" element={<Navigate to="/planner" replace />} />
 
                   {/* Authenticated-Only Account Routes */}
                   <Route element={<ProtectedRoute />}>

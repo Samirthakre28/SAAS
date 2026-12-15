@@ -24,6 +24,42 @@ export const startSession = async (req, res, next) => {
   }
 }
 
+export const pauseSession = async (req, res, next) => {
+  try {
+    const sessionId = validateSessionIdParam(req.params.sessionId)
+    const session = await focusService.pauseFocusSession({
+      userId: req.user._id,
+      sessionId
+    })
+
+    return res.status(200).json({
+      success: true,
+      message: 'Focus session paused',
+      data: { session }
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export const resumeSession = async (req, res, next) => {
+  try {
+    const sessionId = validateSessionIdParam(req.params.sessionId)
+    const session = await focusService.resumeFocusSession({
+      userId: req.user._id,
+      sessionId
+    })
+
+    return res.status(200).json({
+      success: true,
+      message: 'Focus session resumed',
+      data: { session }
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
 export const completeSession = async (req, res, next) => {
   try {
     const sessionId = validateSessionIdParam(req.params.sessionId)
@@ -96,6 +132,8 @@ export const getStats = async (req, res, next) => {
 
 export default {
   startSession,
+  pauseSession,
+  resumeSession,
   completeSession,
   cancelSession,
   getSessions,

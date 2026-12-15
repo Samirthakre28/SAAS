@@ -57,6 +57,7 @@ export const createCheckoutOrder = async (userId, { planCode }) => {
         Authorization: `Basic ${authToken}`,
         'Content-Type': 'application/json'
       },
+      signal: AbortSignal.timeout(10000),
       body: JSON.stringify({
         amount: plan.amountPaise,
         currency: plan.currency,
@@ -116,22 +117,34 @@ const finalizeCapturedPayment = async ({ paymentId, razorpayPaymentId, razorpayS
   const performCapture = async (session = null) => {
     const sessionOpt = session ? { session } : {}
     // Atomically claim non-captured payment so concurrent verify/webhook calls are idempotent
-    const claimed = await Payment.findOneAndUpdate(
-      {
-        _id: paymentId,
-        status: { $in: ['created', 'authorized', 'failed'] }
-      },
-      {
-        $set: {
-          status: 'captured',
-          razorpayPaymentId,
-          razorpaySignature: razorpaySignature || null,
-          verifiedAt: new Date(),
-          errorReason: null
-        }
-      },
-      { returnDocument: 'after', ...sessionOpt }
-    )
+    let claimed
+    try {
+      claimed = await Payment.findOneAndUpdate(
+        {
+          _id: paymentId,
+          status: { $in: ['created', 'authorized', 'failed'] }
+        },
+        {
+          $set: {
+            status: 'captured',
+            razorpayPaymentId,
+            razorpaySignature: razorpaySignature || null,
+            verifiedAt: new Date(),
+            errorReason: null
+          }
+        },
+        { returnDocument: 'after', ...sessionOpt }
+      )
+    } catch (err) {
+      if (err?.code === 11000) {
+        throw new AppError(
+          'This payment transaction has already been applied to another order.',
+          409,
+          'DUPLICATE_PAYMENT_ID'
+        )
+      }
+      throw err
+    }
 
     if (!claimed) {
       return { alreadyCaptured: true, subscription: null }

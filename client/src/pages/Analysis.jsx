@@ -165,7 +165,7 @@ export const Analysis = () => {
                 onClick={() => setTimeRange(period.id)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)]'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >

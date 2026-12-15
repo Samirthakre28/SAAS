@@ -10,7 +10,6 @@ import UserAchievement from './UserAchievement.js'
 import Friendship from './Friendship.js'
 import Subscription from './Subscription.js'
 import Payment from './Payment.js'
-import AiUsage from './AiUsage.js'
 
 export {
   User,
@@ -24,8 +23,7 @@ export {
   UserAchievement,
   Friendship,
   Subscription,
-  Payment,
-  AiUsage
+  Payment
 }
 
 export default {
@@ -40,6 +38,5 @@ export default {
   UserAchievement,
   Friendship,
   Subscription,
-  Payment,
-  AiUsage
+  Payment
 }

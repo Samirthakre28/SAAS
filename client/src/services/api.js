@@ -1,14 +1,40 @@
 import axios from 'axios'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
+const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete'])
+
+let inMemoryCsrfToken = null
+let csrfBootstrapPromise = null
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
   headers: {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest'
   }
 })
+
+const ensureCsrfToken = async () => {
+  if (inMemoryCsrfToken) return inMemoryCsrfToken
+  if (!csrfBootstrapPromise) {
+    csrfBootstrapPromise = axios
+      .get(`${API_BASE_URL}/auth/csrf-token`, {
+        withCredentials: true,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      })
+      .then((res) => {
+        const token = res.headers?.['x-csrf-token'] || res.data?.data?.csrfToken || null
+        if (token) inMemoryCsrfToken = token
+        return inMemoryCsrfToken
+      })
+      .catch(() => null)
+      .finally(() => {
+        csrfBootstrapPromise = null
+      })
+  }
+  return csrfBootstrapPromise
+}
 
 /**
  * Extracts a consistent, user-safe error message from an Axios error response.
@@ -41,16 +67,36 @@ export const getApiErrorMessage = (
   return fallback
 }
 
-// Request interceptor
+// Request interceptor: attach in-memory CSRF token on state-changing requests
 api.interceptors.request.use(
-  (config) => config,
+  async (config) => {
+    const method = String(config.method || 'get').toLowerCase()
+    if (MUTATING_METHODS.has(method)) {
+      const token = inMemoryCsrfToken || (await ensureCsrfToken())
+      if (token) {
+        config.headers = config.headers || {}
+        config.headers['X-CSRF-Token'] = token
+      }
+    }
+    return config
+  },
   (error) => Promise.reject(error)
 )
 
-// Response interceptor for consistent error normalization
+// Response interceptor for CSRF token hydration & consistent error normalization
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const headerToken = response.headers?.['x-csrf-token']
+    const bodyToken = response.data?.data?.csrfToken
+    if (headerToken || bodyToken) {
+      inMemoryCsrfToken = headerToken || bodyToken
+    }
+    return response
+  },
   (error) => {
+    if (error.response?.status === 403 && inMemoryCsrfToken) {
+      inMemoryCsrfToken = null
+    }
     error.userMessage = getApiErrorMessage(error)
     return Promise.reject(error)
   }
@@ -60,7 +106,11 @@ export const authApi = {
   register: (payload) => api.post('/auth/register', payload),
   login: (payload) => api.post('/auth/login', payload),
   logout: () => api.post('/auth/logout'),
-  getMe: () => api.get('/auth/me')
+  getMe: () => api.get('/auth/me'),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (payload) => api.post('/auth/reset-password', payload),
+  requestVerification: () => api.post('/auth/request-verification'),
+  verifyEmail: (token) => api.post('/auth/verify-email', { token })
 }
 
 export const habitsApi = {
@@ -81,6 +131,14 @@ export const habitsApi = {
   getStats: (habitId, params = {}) => api.get(`/habits/${habitId}/stats`, { params })
 }
 
+export const goalsApi = {
+  list: (params = {}) => api.get('/goals', { params }),
+  getById: (goalId) => api.get(`/goals/${goalId}`),
+  create: (payload) => api.post('/goals', payload),
+  update: (goalId, payload) => api.patch(`/goals/${goalId}`, payload),
+  remove: (goalId) => api.delete(`/goals/${goalId}`)
+}
+
 export const tasksApi = {
   list: (params = {}) => api.get('/tasks', { params }),
   getById: (taskId) => api.get(`/tasks/${taskId}`),
@@ -94,6 +152,8 @@ export const tasksApi = {
 
 export const focusApi = {
   start: (payload) => api.post('/focus/start', payload),
+  pause: (sessionId) => api.post(`/focus/${sessionId}/pause`),
+  resume: (sessionId) => api.post(`/focus/${sessionId}/resume`),
   complete: (sessionId, payload = {}) => api.post(`/focus/${sessionId}/complete`, payload),
   cancel: (sessionId) => api.post(`/focus/${sessionId}/cancel`),
   getSessions: (params = {}) => api.get('/focus/sessions', { params }),
@@ -142,16 +202,12 @@ export const paymentsApi = {
   verifyPayment: (payload) => api.post('/payments/verify', payload)
 }
 
-export const aiApi = {
-  getCoachContext: () => api.get('/ai/coach/context'),
-  chatWithCoach: (message) => api.post('/ai/coach/chat', { message })
-}
-
 export const usersApi = {
   getProfile: () => api.get('/users/profile'),
   updateProfile: (payload) => api.patch('/users/profile', payload),
   changePassword: (payload) => api.post('/users/change-password', payload),
-  deactivateAccount: (password) => api.post('/users/deactivate', { password })
+  deactivateAccount: (password) => api.post('/users/deactivate', { password }),
+  deleteAccount: (payload) => api.post('/users/delete-account', payload)
 }
 
 export default api

@@ -13,12 +13,13 @@ import {
 } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
 import { useAuth } from '../hooks/useAuth.js'
+import { getSafeRedirectPath } from '../utils/constants.js'
 
 export const Register = () => {
   const { register, isAuthenticated, isLoading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTo = location.state?.from?.pathname || '/overview'
+  const redirectTo = getSafeRedirectPath(location.state?.from?.pathname, '/overview')
 
   const [formData, setFormData] = useState({
     name: '',
@@ -103,7 +104,8 @@ export const Register = () => {
         email: formData.email.trim().toLowerCase(),
         password: formData.password
       })
-      navigate(redirectTo, { replace: true })
+      const postRegisterPath = location.state?.from?.pathname ? redirectTo : '/onboarding'
+      navigate(postRegisterPath, { replace: true })
     } catch (err) {
       setAuthError(err.message || 'Unable to create account. Please try again.')
     } finally {
@@ -168,7 +170,7 @@ export const Register = () => {
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.name
                   ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                  : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
               }`}
             />
           </div>
@@ -204,7 +206,7 @@ export const Register = () => {
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-8 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] font-mono placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.username
                   ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                  : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
               }`}
             />
           </div>
@@ -238,7 +240,7 @@ export const Register = () => {
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.email
                   ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                  : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
               }`}
             />
           </div>
@@ -272,7 +274,7 @@ export const Register = () => {
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.password
                   ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                  : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
               }`}
             />
             <button
@@ -314,7 +316,7 @@ export const Register = () => {
               className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                 errors.confirmPassword
                   ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                  : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                  : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
               }`}
             />
             <button

@@ -5,6 +5,7 @@ import {
   verifyPayment
 } from '../controllers/payment.controller.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
+import { paymentRateLimiter } from '../middleware/rateLimiter.js'
 import {
   validateCreateOrderBody,
   validateVerifyPaymentBody
@@ -16,7 +17,7 @@ const paymentRouter = Router()
 paymentRouter.post('/webhook', handleWebhook)
 
 // Authenticated checkout endpoints
-paymentRouter.post('/order', requireAuth, validateCreateOrderBody, createOrder)
-paymentRouter.post('/verify', requireAuth, validateVerifyPaymentBody, verifyPayment)
+paymentRouter.post('/order', requireAuth, paymentRateLimiter, validateCreateOrderBody, createOrder)
+paymentRouter.post('/verify', requireAuth, paymentRateLimiter, validateVerifyPaymentBody, verifyPayment)
 
 export default paymentRouter

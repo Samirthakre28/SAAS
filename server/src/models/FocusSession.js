@@ -53,6 +53,19 @@ const focusSessionSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
+    isPaused: {
+      type: Boolean,
+      default: false
+    },
+    pausedAt: {
+      type: Date,
+      default: null
+    },
+    totalPausedSeconds: {
+      type: Number,
+      default: 0,
+      min: [0, 'totalPausedSeconds cannot be negative']
+    },
     // Target duration set by user or preset
     targetDurationSeconds: {
       type: Number,

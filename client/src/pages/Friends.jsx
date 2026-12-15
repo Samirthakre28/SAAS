@@ -563,7 +563,7 @@ export const Friends = () => {
                 onClick={() => setLeaderboardScope('friends')}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   leaderboardScope === 'friends'
-                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] shadow-sm'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -574,7 +574,7 @@ export const Friends = () => {
                 onClick={() => setLeaderboardScope('global')}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   leaderboardScope === 'global'
-                    ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] shadow-sm'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >

@@ -115,8 +115,8 @@ export const getFriendsOverview = async (userId) => {
 }
 
 export const searchUsersByUsername = async (userId, rawQuery = '') => {
-  const query = String(rawQuery || '').trim().toLowerCase().replace(/^@+/, '')
-  if (query.length < 2) {
+  const query = String(rawQuery || '').trim().toLowerCase().replace(/^@+/, '').slice(0, 24)
+  if (query.length < 2 || !/^[a-z0-9_]+$/.test(query)) {
     return []
   }
 

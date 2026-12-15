@@ -9,6 +9,7 @@ import {
   searchUsers
 } from '../controllers/friend.controller.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
+import { socialSearchRateLimiter } from '../middleware/rateLimiter.js'
 import {
   validateFriendRequestBody,
   validateFriendshipIdParam
@@ -19,8 +20,8 @@ const friendRouter = Router()
 friendRouter.use(requireAuth)
 
 friendRouter.get('/', listFriends)
-friendRouter.get('/search', searchUsers)
-friendRouter.post('/request', validateFriendRequestBody, createFriendRequest)
+friendRouter.get('/search', socialSearchRateLimiter, searchUsers)
+friendRouter.post('/request', socialSearchRateLimiter, validateFriendRequestBody, createFriendRequest)
 friendRouter.post('/:friendshipId/accept', validateFriendshipIdParam, acceptRequest)
 friendRouter.post('/:friendshipId/reject', validateFriendshipIdParam, rejectRequest)
 friendRouter.delete('/:friendshipId/cancel', validateFriendshipIdParam, cancelRequest)

@@ -1,8 +1,15 @@
 import { AppError } from '../utils/errors.js'
 import { PAID_PLAN_CODES } from '../services/subscription.service.js'
 
+const ensurePlainObject = (val) => {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val))
+}
+
 export const validateCreateOrderBody = (req, res, next) => {
-  const body = req.body || {}
+  if (!ensurePlainObject(req.body)) {
+    return next(new AppError('Request body must be a JSON object', 400, 'VALIDATION_ERROR'))
+  }
+  const body = req.body
   const allowedKeys = ['planCode']
   const unexpectedKeys = Object.keys(body).filter((k) => !allowedKeys.includes(k))
   if (unexpectedKeys.length > 0) {
@@ -29,7 +36,10 @@ export const validateCreateOrderBody = (req, res, next) => {
 }
 
 export const validateVerifyPaymentBody = (req, res, next) => {
-  const body = req.body || {}
+  if (!ensurePlainObject(req.body)) {
+    return next(new AppError('Request body must be a JSON object', 400, 'VALIDATION_ERROR'))
+  }
+  const body = req.body
   const allowedKeys = ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature']
   const unexpectedKeys = Object.keys(body).filter((k) => !allowedKeys.includes(k))
   if (unexpectedKeys.length > 0) {

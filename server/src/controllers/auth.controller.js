@@ -1,5 +1,27 @@
 import authService, { sanitizeUser } from '../services/auth.service.js'
-import { clearAuthCookie, generateToken, setAuthCookie } from '../utils/token.js'
+import {
+  clearAuthCookie,
+  generateCsrfToken,
+  generateToken,
+  setAuthCookie
+} from '../utils/token.js'
+
+/**
+ * Issues a CSRF token bound to the caller's active user ID or guest context.
+ */
+export const getCsrfToken = async (req, res, next) => {
+  try {
+    const seed = req.user?._id?.toString() || 'guest'
+    const csrfToken = generateCsrfToken(seed)
+    res.setHeader('X-CSRF-Token', csrfToken)
+    return res.status(200).json({
+      success: true,
+      data: { csrfToken }
+    })
+  } catch (error) {
+    next(error)
+  }
+}
 
 /**
  * Handle new user registration.
@@ -7,17 +29,20 @@ import { clearAuthCookie, generateToken, setAuthCookie } from '../utils/token.js
  */
 export const register = async (req, res, next) => {
   try {
-    const { user } = await authService.registerUser(req.body)
+    const { user, tokenVersion } = await authService.registerUser(req.body)
 
     // Generate JWT and set HttpOnly session cookie
-    const token = generateToken(user)
+    const token = generateToken({ id: user.id, role: user.role, tokenVersion })
     setAuthCookie(res, token)
+    const csrfToken = generateCsrfToken(user.id)
+    res.setHeader('X-CSRF-Token', csrfToken)
 
     return res.status(201).json({
       success: true,
       message: 'Account registered successfully',
       data: {
-        user
+        user,
+        csrfToken
       }
     })
   } catch (error) {
@@ -31,17 +56,20 @@ export const register = async (req, res, next) => {
  */
 export const login = async (req, res, next) => {
   try {
-    const { user } = await authService.loginUser(req.body)
+    const { user, tokenVersion } = await authService.loginUser(req.body)
 
     // Generate JWT and set HttpOnly session cookie
-    const token = generateToken(user)
+    const token = generateToken({ id: user.id, role: user.role, tokenVersion })
     setAuthCookie(res, token)
+    const csrfToken = generateCsrfToken(user.id)
+    res.setHeader('X-CSRF-Token', csrfToken)
 
     return res.status(200).json({
       success: true,
       message: 'Logged in successfully',
       data: {
-        user
+        user,
+        csrfToken
       }
     })
   } catch (error) {
@@ -56,6 +84,8 @@ export const login = async (req, res, next) => {
 export const logout = async (req, res, next) => {
   try {
     clearAuthCookie(res)
+    const csrfToken = generateCsrfToken('guest')
+    res.setHeader('X-CSRF-Token', csrfToken)
 
     return res.status(200).json({
       success: true,
@@ -74,11 +104,14 @@ export const getMe = async (req, res, next) => {
   try {
     // req.user is verified and attached by requireAuth
     const user = sanitizeUser(req.user)
+    const csrfToken = generateCsrfToken(user.id)
+    res.setHeader('X-CSRF-Token', csrfToken)
 
     return res.status(200).json({
       success: true,
       data: {
-        user
+        user,
+        csrfToken
       }
     })
   } catch (error) {
@@ -86,10 +119,65 @@ export const getMe = async (req, res, next) => {
   }
 }
 
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const result = await authService.requestPasswordReset(req.body || {})
+    return res.status(200).json({
+      success: true,
+      message: result.message
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export const resetPassword = async (req, res, next) => {
+  try {
+    await authService.resetPasswordWithToken(req.body || {})
+    return res.status(200).json({
+      success: true,
+      message: 'Your password has been reset. You can now log in with your new password.'
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export const requestVerification = async (req, res, next) => {
+  try {
+    const result = await authService.requestEmailVerification(req.user._id)
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+      data: { alreadyVerified: result.alreadyVerified }
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export const verifyEmail = async (req, res, next) => {
+  try {
+    const result = await authService.verifyEmailWithToken(req.body || {})
+    return res.status(200).json({
+      success: true,
+      message: 'Your email address has been verified.',
+      data: { user: result.user }
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
 export default {
+  getCsrfToken,
   register,
   login,
   logout,
-  getMe
+  getMe,
+  forgotPassword,
+  resetPassword,
+  requestVerification,
+  verifyEmail
 }
 

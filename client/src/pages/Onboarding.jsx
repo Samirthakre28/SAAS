@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../hooks/useAuth.js'
+import { usersApi, habitsApi, getApiErrorMessage } from '../services/api.js'
 import {
-  Sparkles,
   Flame,
   Target,
   Clock,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
+import { Logo } from '../components/ui/Logo.jsx'
 
 // Static options defined at module scope for purity and efficiency
 const FOCUS_AREAS = [
@@ -61,15 +63,29 @@ const ACADEMIC_YEARS = [
 ]
 
 export const Onboarding = () => {
+  const { user: authUser, isAuthenticated, checkAuth } = useAuth()
   const [currentStep, setCurrentStep] = useState(1)
+  const [isSaving, setIsSaving] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   // Step 2 Form State (Student Profile)
-  const [profile, setProfile] = useState({
-    name: 'Alex Chen',
-    username: 'alexchen_ai',
-    institution: 'IIT Delhi',
-    degree: 'B.Tech in Computer Science & Engineering',
-    academicYear: 'Year 3 (Junior)'
+  const [profile, setProfile] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('eupresia_onboarding_draft')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (parsed?.profile) return parsed.profile
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return {
+      name: '',
+      username: '',
+      institution: '',
+      degree: '',
+      academicYear: 'Year 3 (Junior)'
+    }
   })
   const [errors, setErrors] = useState({})
 
@@ -86,6 +102,38 @@ export const Onboarding = () => {
 
   // Step 5 Completion Modal State
   const [isFinished, setIsFinished] = useState(false)
+
+  useEffect(() => {
+    if (!isAuthenticated || !authUser) return
+    setProfile((prev) => ({
+      name: prev.name || authUser.displayName || authUser.name || '',
+      username: prev.username || authUser.username || '',
+      institution: prev.institution || authUser.institution || '',
+      degree: prev.degree || authUser.degree || '',
+      academicYear: prev.academicYear || authUser.academicYear || 'Year 3 (Junior)'
+    }))
+    if (authUser.preferences) {
+      setPreferences((prev) => ({
+        ...prev,
+        focusAreas:
+          Array.isArray(authUser.preferences.focusAreas) && authUser.preferences.focusAreas.length > 0
+            ? authUser.preferences.focusAreas
+            : prev.focusAreas,
+        weekStartsOn: authUser.preferences.weekStartsOn === 'sunday' ? 'Sunday' : 'Monday'
+      }))
+    }
+  }, [isAuthenticated, authUser])
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        'eupresia_onboarding_draft',
+        JSON.stringify({ profile, preferences, selectedHabits })
+      )
+    } catch {
+      // Ignore storage errors
+    }
+  }, [profile, preferences, selectedHabits])
 
   // Step 2 Validation
   const validateStep2 = () => {
@@ -156,6 +204,83 @@ export const Onboarding = () => {
     setCurrentStep(1)
     setIsFinished(false)
     setErrors({})
+    setSubmitError('')
+  }
+
+  const handleCompleteOnboarding = async () => {
+    if (isSaving) return
+    setSubmitError('')
+
+    if (!isAuthenticated) {
+      setIsFinished(true)
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      await usersApi.updateProfile({
+        displayName: profile.name.trim() || authUser?.displayName || 'Student',
+        username: (profile.username.trim() || authUser?.username || '').toLowerCase(),
+        institution: profile.institution.trim(),
+        degree: profile.degree.trim(),
+        academicYear: profile.academicYear,
+        preferences: {
+          focusAreas: preferences.focusAreas,
+          weekStartsOn: preferences.weekStartsOn.toLowerCase()
+        },
+        onboardingCompleted: true
+      })
+
+      // Persist selected focus duration into user-scoped browser preferences
+      try {
+        const key = authUser?.id ? `eupresia_preferences_${authUser.id}` : 'eupresia_preferences_guest'
+        const existing = JSON.parse(localStorage.getItem(key) || '{}')
+        localStorage.setItem(
+          key,
+          JSON.stringify({ ...existing, focusDurationMinutes: preferences.focusDuration })
+        )
+      } catch {
+        // Ignore storage errors
+      }
+
+      // Create selected starter habits (up to 5) on backend
+      const existingHabitsRes = await habitsApi.list({ status: 'all' }).catch(() => null)
+      const existingTitles = new Set(
+        (existingHabitsRes?.data?.data?.habits || []).map((h) => h.title.toLowerCase())
+      )
+      const categoryMap = {
+        Academics: 'study',
+        Coding: 'skills',
+        Fitness: 'fitness',
+        Growth: 'personal'
+      }
+      for (const hid of selectedHabits.slice(0, 5)) {
+        const starter = STARTER_HABITS.find((h) => h.id === hid)
+        if (!starter || existingTitles.has(starter.title.toLowerCase())) continue
+        await habitsApi
+          .create({
+            title: starter.title,
+            description: starter.desc,
+            category: categoryMap[starter.category] || 'study',
+            scheduleType: 'daily',
+            targetUnit: 'boolean',
+            targetValue: 1
+          })
+          .catch(() => {})
+      }
+
+      try {
+        sessionStorage.removeItem('eupresia_onboarding_draft')
+      } catch {
+        // Ignore storage errors
+      }
+      await checkAuth().catch(() => {})
+      setIsFinished(true)
+    } catch (err) {
+      setSubmitError(getApiErrorMessage(err, 'Unable to save onboarding preferences.'))
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -165,17 +290,7 @@ export const Onboarding = () => {
       ========================================================================= */}
       <div className="max-w-2xl mx-auto w-full">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--border-default)]">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl bg-[var(--bg-cream)] flex items-center justify-center text-[var(--text-secondary)] shadow-md shadow-sm">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-extrabold text-[var(--text-primary)] text-base tracking-tight">EUPRESIA</span>
-              <span className="hidden sm:inline-block ml-2 text-[10px] font-semibold text-[var(--text-primary)] border border-[var(--border-default)] px-1.5 py-0.5 rounded">
-                First-Time Setup
-              </span>
-            </div>
-          </Link>
+          <Logo to="/" size="sm" subtitle="First-Time Setup" />
 
           <div className="flex items-center gap-3">
             <span className="text-xs text-[var(--text-secondary)] font-medium">
@@ -274,11 +389,11 @@ export const Onboarding = () => {
                 </div>
               </div>
 
-              {/* Local Demo Disclaimer */}
+              {/* Guest Onboarding Notice */}
               <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
                 <Info className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
                 <span>
-                  This onboarding flow is a simulated frontend demonstration. Preferences entered here are stored in local React state.
+                  Preferences entered here are stored in this browser while exploring as a guest. Create an account to save your progress across devices.
                 </span>
               </div>
             </div>
@@ -314,7 +429,7 @@ export const Onboarding = () => {
                       className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                         errors.name
                           ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                          : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                          : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
                       }`}
                     />
                   </div>
@@ -347,7 +462,7 @@ export const Onboarding = () => {
                       className={`w-full bg-[var(--bg-secondary)] border rounded-xl pl-8 pr-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] font-mono placeholder-[var(--text-muted)] focus:outline-none transition-colors ${
                         errors.username
                           ? 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-1 ring-rose-500/20'
-                          : 'border-[var(--border-default)] focus:border-[var(--border-default)] ring-emerald-500/20'
+                          : 'border-[var(--border-default)] focus:border-[var(--border-active)] focus:ring-2 focus:ring-[var(--accent-primary)]/20'
                       }`}
                     />
                   </div>
@@ -462,7 +577,7 @@ export const Onboarding = () => {
                         </div>
                         <div
                           className={`w-5 h-5 rounded-md border flex items-center justify-center ${
-                            isSelected ? 'bg-[var(--accent-primary)] border-[var(--border-default)] text-[var(--text-secondary)]' : 'border-[var(--border-default)]'
+                            isSelected ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-text)]' : 'border-[var(--border-default)]'
                           }`}
                         >
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -517,8 +632,8 @@ export const Onboarding = () => {
                           onClick={() => setPreferences({ ...preferences, dailyTargetHours: hr })}
                           className={`py-2 rounded-lg border text-center font-bold text-xs transition-all ${
                             isSelected
-                              ? 'bg-[var(--accent-primary)] text-[var(--text-secondary)] border-[var(--border-default)]'
-                              : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-default)]'
+                              ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] border-[var(--accent-primary)]'
+                              : 'bg-[var(--bg-secondary)] border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-active)]'
                           }`}
                         >
                           {hr}h
@@ -601,7 +716,7 @@ export const Onboarding = () => {
 
                       <div
                         className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                          isSelected ? 'bg-[var(--accent-primary)] border-[var(--border-default)] text-[var(--text-secondary)]' : 'border-[var(--border-default)]'
+                          isSelected ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-text)]' : 'border-[var(--border-default)]'
                         }`}
                       >
                         {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -742,28 +857,41 @@ export const Onboarding = () => {
                 </div>
               </div>
 
+              {submitError && (
+                <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-xs text-[var(--text-primary)] flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
               {/* Completion Notice Banner */}
               {isFinished && (
                 <div className="p-4 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] text-[var(--text-primary)] space-y-2 animate-in fade-in duration-150">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[var(--text-primary)] shrink-0" />
-                    <span className="font-bold text-sm">Onboarding Complete (Local Demo State)</span>
+                    <span className="font-bold text-sm">
+                      {isAuthenticated ? 'Onboarding Saved to Your Account' : 'Setup Preview Complete'}
+                    </span>
                   </div>
                   <p className="text-xs text-[var(--text-primary)] leading-relaxed">
-                    Your preferences have been safely recorded in local component state. In a full production deployment, this initializes your student account and personalized habit rhythm. No backend database was modified.
+                    {isAuthenticated
+                      ? 'Your profile, focus preferences, and starter habits have been saved to your EUPRESIA workspace.'
+                      : 'Your preferences are stored in this browser. Create a free account to save tasks, habits, and focus sessions permanently.'}
                   </p>
-                  <div className="pt-2 flex items-center gap-3">
-                    <Link
-                      to="/"
-                      className="text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-secondary)] px-3 py-1.5 rounded-lg transition-colors"
-                    >
-                      Return to Landing Page
-                    </Link>
+                  <div className="pt-2 flex items-center gap-3 flex-wrap">
+                    {!isAuthenticated && (
+                      <Link
+                        to="/register"
+                        className="text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-cream)] px-3 py-1.5 rounded-lg transition-colors"
+                      >
+                        Create Free Account
+                      </Link>
+                    )}
                     <Link
                       to="/overview"
-                      className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary)] px-3 py-1.5 rounded-lg transition-colors"
+                      className="text-xs font-bold text-[var(--accent-primary-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] px-3 py-1.5 rounded-lg transition-colors"
                     >
-                      Preview Sample Workspace
+                      {isAuthenticated ? 'Open Dashboard' : 'Explore Workspace'}
                     </Link>
                   </div>
                 </div>
@@ -808,7 +936,8 @@ export const Onboarding = () => {
                   variant="primary"
                   size="sm"
                   icon={Check}
-                  onClick={() => setIsFinished(true)}
+                  loading={isSaving}
+                  onClick={handleCompleteOnboarding}
                 >
                   Complete Onboarding
                 </Button>

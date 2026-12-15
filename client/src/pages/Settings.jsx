@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
 import { useTheme } from '../hooks/useTheme.js'
-import { subscriptionsApi, paymentsApi, usersApi, getApiErrorMessage } from '../services/api.js'
+import { authApi, subscriptionsApi, paymentsApi, usersApi, getApiErrorMessage } from '../services/api.js'
 import {
   Globe,
   Calendar,
@@ -25,6 +25,9 @@ import { Card } from '../components/ui/Card.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
 
+const getPrefsKey = (userId) =>
+  userId ? `eupresia_preferences_${userId}` : 'eupresia_preferences_guest'
+
 // Initial default settings state
 const DEFAULT_SETTINGS = {
   // Account & Regional
@@ -32,10 +35,6 @@ const DEFAULT_SETTINGS = {
   dateFormat: 'YYYY-MM-DD',
   weekStartsOn: 'Monday',
   language: 'en-US',
-
-  // Appearance
-  theme: 'dark',
-  accentColor: 'emerald',
 
   // Notifications
   dailyHabitReminder: true,
@@ -56,6 +55,25 @@ const DEFAULT_SETTINGS = {
   longBreakInterval: 4,
   autoStartBreaks: false,
   soundAlerts: true
+}
+
+const loadStoredPreferences = (userId) => {
+  try {
+    const raw = localStorage.getItem(getPrefsKey(userId))
+    if (!raw) return DEFAULT_SETTINGS
+    const parsed = JSON.parse(raw)
+    return { ...DEFAULT_SETTINGS, ...parsed }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+const persistLocalPreferences = (userId, nextSettings) => {
+  try {
+    localStorage.setItem(getPrefsKey(userId), JSON.stringify(nextSettings))
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 const loadRazorpayScript = () => {
@@ -79,7 +97,7 @@ export const Settings = () => {
   const { themeMode, setThemeMode } = useTheme()
   const initialTab = searchParams.get('tab') || 'account'
   const [activeTab, setActiveTab] = useState(initialTab)
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  const [settings, setSettings] = useState(() => loadStoredPreferences(authUser?.id))
   const [saveFeedback, setSaveFeedback] = useState('')
   const [exporting, setExporting] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -96,6 +114,11 @@ export const Settings = () => {
   const [deactivatePassword, setDeactivatePassword] = useState('')
   const [deactivateBusy, setDeactivateBusy] = useState(false)
   const [deactivateError, setDeactivateError] = useState('')
+  const [deleteForm, setDeleteForm] = useState({ password: '', confirmationText: '' })
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [verifyBusy, setVerifyBusy] = useState(false)
+  const [verifyFeedback, setVerifyFeedback] = useState('')
 
   const loadSubscriptionData = useCallback(async () => {
     setBillingLoading(true)
@@ -118,21 +141,41 @@ export const Settings = () => {
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      subscriptionsApi.getPlans(),
-      subscriptionsApi.getCurrent(),
-      subscriptionsApi.getHistory()
+      usersApi.getProfile().catch(() => null),
+      subscriptionsApi.getPlans().catch(() => null),
+      subscriptionsApi.getCurrent().catch(() => null),
+      subscriptionsApi.getHistory().catch(() => null)
     ])
-      .then(([plansRes, curRes, histRes]) => {
+      .then(([profileRes, plansRes, curRes, histRes]) => {
         if (cancelled) return
-        setPlans(plansRes.data?.data?.plans || [])
-        setEntitlement(curRes.data?.data || null)
-        setBillingHistory(histRes.data?.data || { subscriptions: [], payments: [] })
+        const remoteUser = profileRes?.data?.data?.user
+        const basePrefs = loadStoredPreferences(remoteUser?.id || authUser?.id)
+        if (remoteUser) {
+          setSettings(() => {
+            const weekVal = remoteUser.preferences?.weekStartsOn === 'sunday' ? 'Sunday' : 'Monday'
+            const hydrated = {
+              ...basePrefs,
+              timezone: remoteUser.timezone || basePrefs.timezone,
+              weekStartsOn: weekVal,
+              profileVisibility: remoteUser.visibility || basePrefs.profileVisibility,
+              showOnLeaderboard:
+                typeof remoteUser.preferences?.leaderboardOptIn === 'boolean'
+                  ? remoteUser.preferences.leaderboardOptIn
+                  : basePrefs.showOnLeaderboard
+            }
+            persistLocalPreferences(remoteUser.id || authUser?.id, hydrated)
+            return hydrated
+          })
+        }
+        if (plansRes) setPlans(plansRes.data?.data?.plans || [])
+        if (curRes) setEntitlement(curRes.data?.data || null)
+        if (histRes) setBillingHistory(histRes.data?.data || { subscriptions: [], payments: [] })
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [authUser?.id])
 
   const handleStartCheckout = async (planCode) => {
     if (checkoutBusyPlan) return
@@ -236,6 +279,7 @@ export const Settings = () => {
   // Save handlers per section
   const handleSaveAccountPreferences = async (e) => {
     e.preventDefault()
+    persistLocalPreferences(authUser?.id, settings)
     try {
       await usersApi.updateProfile({
         timezone: settings.timezone,
@@ -305,6 +349,41 @@ export const Settings = () => {
     }
   }
 
+  const handleRequestEmailVerification = async () => {
+    if (verifyBusy) return
+    setVerifyBusy(true)
+    setVerifyFeedback('')
+    try {
+      const res = await authApi.requestVerification()
+      setVerifyFeedback(
+        res.data?.message || 'Verification instructions have been prepared for your email.'
+      )
+    } catch (err) {
+      setVerifyFeedback(getApiErrorMessage(err, 'Unable to request email verification.'))
+    } finally {
+      setVerifyBusy(false)
+    }
+  }
+
+  const handleDeleteAccount = async (e) => {
+    e.preventDefault()
+    if (deleteBusy || !deleteForm.password || deleteForm.confirmationText.trim() !== 'DELETE') return
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await usersApi.deleteAccount({
+        password: deleteForm.password,
+        confirmationText: deleteForm.confirmationText.trim()
+      })
+      await logout().catch(() => {})
+      navigate('/login', { replace: true })
+    } catch (err) {
+      setDeleteError(getApiErrorMessage(err, 'Unable to delete account.'))
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
   const handleSaveFocusPreferences = (e) => {
     e.preventDefault()
     // Validate focus ranges
@@ -313,28 +392,50 @@ export const Settings = () => {
     const lBreak = Math.max(5, Math.min(60, Number(settings.longBreakMinutes) || 15))
     const interval = Math.max(2, Math.min(10, Number(settings.longBreakInterval) || 4))
 
-    setSettings((prev) => ({
-      ...prev,
-      focusDurationMinutes: focus,
-      shortBreakMinutes: sBreak,
-      longBreakMinutes: lBreak,
-      longBreakInterval: interval
-    }))
+    setSettings((prev) => {
+      const next = {
+        ...prev,
+        focusDurationMinutes: focus,
+        shortBreakMinutes: sBreak,
+        longBreakMinutes: lBreak,
+        longBreakInterval: interval
+      }
+      persistLocalPreferences(authUser?.id, next)
+      return next
+    })
 
-    triggerSuccess('Focus timer defaults saved locally (Mock State).')
+    triggerSuccess('Focus timer defaults saved to your browser preferences.')
   }
 
-  const handleToggleNotification = (key) => {
-    setSettings((prev) => ({
-      ...prev,
-      [key]: !prev[key]
-    }))
-    triggerSuccess(`Notification preference updated.`)
+  const handleToggleNotification = async (key) => {
+    let nextPrefs = null
+    setSettings((prev) => {
+      nextPrefs = {
+        ...prev,
+        [key]: !prev[key]
+      }
+      persistLocalPreferences(authUser?.id, nextPrefs)
+      return nextPrefs
+    })
+    try {
+      const anyEnabled = Boolean(
+        nextPrefs?.dailyHabitReminder ||
+          nextPrefs?.taskDueReminders ||
+          nextPrefs?.focusSessionAlerts ||
+          nextPrefs?.weeklyProductivitySummary ||
+          nextPrefs?.achievementAlerts
+      )
+      await usersApi.updateProfile({ preferences: { notificationsEnabled: anyEnabled } })
+    } catch {
+      // Local preference already persisted
+    }
+    triggerSuccess('Notification preference updated.')
   }
 
   const handleResetDefaults = () => {
     setSettings(DEFAULT_SETTINGS)
-    triggerSuccess('All settings restored to default values (Mock State).')
+    persistLocalPreferences(authUser?.id, DEFAULT_SETTINGS)
+    triggerSuccess('All preferences restored to default values.')
   }
 
   const handleExportData = () => {
@@ -388,7 +489,7 @@ export const Settings = () => {
               Settings
             </Badge>
             <Badge variant="default" size="sm">
-              Local Demo State
+              Browser Preferences
             </Badge>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
@@ -585,20 +686,20 @@ export const Settings = () => {
                   {
                     id: 'light',
                     title: 'Light Mode',
-                    desc: 'Soft beige (#E9E2D5) canvas with warm ivory (#F8F5EF) panels and muted taupe (#A58C69) accents.',
-                    swatches: ['bg-[#E9E2D5]', 'bg-[#F8F5EF]', 'bg-[#A58C69]']
+                    desc: 'Soft beige (#E9E2D5) canvas with warm ivory (#FAF8F3) panels and espresso taupe (#8E7351) accents.',
+                    swatches: ['bg-[#E9E2D5]', 'bg-[#FAF8F3]', 'bg-[#8E7351]']
                   },
                   {
                     id: 'dark',
                     title: 'Dark Mode',
-                    desc: 'Warm dark beige (#24201B) canvas with taupe (#2F2A23) panels and sand (#C4AE8D) accents.',
-                    swatches: ['bg-[#24201B]', 'bg-[#2F2A23]', 'bg-[#C4AE8D]']
+                    desc: 'Warm dark beige (#1E1A16) canvas with espresso (#29241E) panels and sand (#C4AE8D) accents.',
+                    swatches: ['bg-[#1E1A16]', 'bg-[#29241E]', 'bg-[#C4AE8D]']
                   },
                   {
                     id: 'system',
                     title: 'System Auto',
                     desc: 'Automatically switches between Light and Dark beige themes.',
-                    swatches: ['bg-[#E9E2D5]', 'bg-[#24201B]', 'bg-[#C4AE8D]']
+                    swatches: ['bg-[#E9E2D5]', 'bg-[#1E1A16]', 'bg-[#C4AE8D]']
                   }
                 ].map((opt) => {
                   const active = themeMode === opt.id
@@ -606,8 +707,13 @@ export const Settings = () => {
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         setThemeMode(opt.id)
+                        try {
+                          await usersApi.updateProfile({ preferences: { theme: opt.id } })
+                        } catch {
+                          // Theme already persisted locally by ThemeContext
+                        }
                         triggerSuccess(`Theme updated to ${opt.title}.`)
                       }}
                       className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
@@ -638,42 +744,6 @@ export const Settings = () => {
                 })}
               </div>
             </div>
-
-            {/* Accent Highlight Selection */}
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider mb-2">
-                Brand Accent Accentuation
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                {[
-                  { id: 'emerald', label: 'Emerald (Productivity)', color: 'bg-[var(--accent-primary)]' },
-                  { id: 'purple', label: 'Purple (Deep Focus)', color: 'bg-[var(--decor-tan)]' },
-                  { id: 'blue', label: 'Ocean (Calm)', color: 'bg-[var(--decor-tan)]' },
-                  { id: 'amber', label: 'Amber (Energy)', color: 'bg-[var(--decor-tan)]' }
-                ].map((item) => {
-                  const isSelected = settings.accentColor === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setSettings({ ...settings, accentColor: item.id })
-                        triggerSuccess(`Accent theme set to ${item.label} (Mock State).`)
-                      }}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
-                        isSelected
-                          ? 'border-[var(--border-default)] bg-[var(--bg-secondary)] text-[var(--text-primary)]'
-                          : 'border-[var(--border-default)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-default)]'
-                      }`}
-                    >
-                      <span className={`w-3 h-3 rounded-full ${item.color}`} />
-                      <span>{item.label}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--text-primary)]" />}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
           </div>
         </Card>
       )}
@@ -689,7 +759,7 @@ export const Settings = () => {
               Notifications & Study Reminders
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Simulated notification toggles. Browser notifications are not delivered over the network in demo mode.
+              Notification preferences are saved locally in your browser.
             </p>
           </div>
 
@@ -1101,8 +1171,8 @@ export const Settings = () => {
                 </h3>
                 <p className="text-xs text-[var(--text-primary)] mt-1 max-w-xl">
                   {entitlement?.isPremium
-                    ? `Full student access active: unlimited habits, full analytics, and ${entitlement.aiMonthlyLimit} AI Coach requests/month.`
-                    : `Free tier active: up to ${entitlement?.activeHabitsLimit ?? 5} active habits and ${entitlement?.aiMonthlyLimit ?? 5} AI Coach requests/month.`}
+                    ? 'Full student access active: unlimited habits, full analytics, and priority support.'
+                    : `Free tier active: up to ${entitlement?.activeHabitsLimit ?? 5} active habits, planner, focus timer, and heatmap.`}
                 </p>
               </div>
               <div className="text-right sm:self-center shrink-0">
@@ -1241,11 +1311,44 @@ export const Settings = () => {
                 <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">{authUser?.email || 'Authenticated'}</p>
               </div>
 
-              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)]">
-                <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Session Origin</span>
-                <p className="text-[var(--text-primary)] font-bold mt-0.5">HttpOnly Cookie Session</p>
-                <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">MongoDB-backed • Server-verified</p>
+              <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Email Verification</span>
+                  <p className="text-[var(--text-primary)] font-bold mt-0.5">
+                    {authUser?.isEmailVerified ? 'Verified' : 'Not yet verified'}
+                  </p>
+                  <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">
+                    {authUser?.isEmailVerified ? 'Account email confirmed' : 'Request or enter verification token'}
+                  </p>
+                </div>
+                {!authUser?.isEmailVerified && (
+                  <div className="flex flex-col items-end gap-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={verifyBusy}
+                      onClick={handleRequestEmailVerification}
+                    >
+                      {verifyBusy ? 'Preparing...' : 'Send Token'}
+                    </Button>
+                    <Link to="/verify-email" className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline">
+                      Enter token
+                    </Link>
+                  </div>
+                )}
               </div>
+            </div>
+
+            {verifyFeedback && (
+              <p className="text-xs text-[var(--text-primary)] bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl p-3">
+                {verifyFeedback}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-secondary)]">
+              <Link to="/privacy" className="hover:text-[var(--text-primary)] underline">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-[var(--text-primary)] underline">Terms of Service</Link>
+              <Link to="/support" className="hover:text-[var(--text-primary)] underline">Contact Support</Link>
             </div>
 
             {/* Actions: Export & Sign Out */}
@@ -1337,6 +1440,49 @@ export const Settings = () => {
               </div>
               <Button type="submit" variant="danger" size="sm" disabled={deactivateBusy || !deactivatePassword}>
                 {deactivateBusy ? 'Deactivating...' : 'Deactivate Account'}
+              </Button>
+            </form>
+          </Card>
+
+          {/* Permanent Account Deletion */}
+          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border border-[var(--border-default)]">
+            <div className="border-b border-[var(--border-default)] pb-3">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">Delete Account Permanently</h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                Deleting your account immediately removes your personal habits, goals, tasks, focus sessions, XP history, and friend connections, and schedules full account erasure within 30 days. Payment and subscription records are retained solely for statutory tax and billing compliance.
+              </p>
+            </div>
+            {deleteError && <p className="text-xs text-[var(--text-primary)]">{deleteError}</p>}
+            <form onSubmit={handleDeleteAccount} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Password</label>
+                <input
+                  type="password"
+                  required
+                  value={deleteForm.password}
+                  onChange={(e) => setDeleteForm({ ...deleteForm, password: e.target.value })}
+                  placeholder="Enter your password"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-active)]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Type DELETE to confirm</label>
+                <input
+                  type="text"
+                  required
+                  value={deleteForm.confirmationText}
+                  onChange={(e) => setDeleteForm({ ...deleteForm, confirmationText: e.target.value })}
+                  placeholder="DELETE"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] font-mono focus:outline-none focus:border-[var(--border-active)]"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="danger"
+                size="sm"
+                disabled={deleteBusy || !deleteForm.password || deleteForm.confirmationText.trim() !== 'DELETE'}
+              >
+                {deleteBusy ? 'Deleting...' : 'Delete Account'}
               </Button>
             </form>
           </Card>

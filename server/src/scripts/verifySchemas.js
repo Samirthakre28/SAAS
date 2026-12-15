@@ -16,8 +16,7 @@ import models, {
   XpLedger,
   Friendship,
   Subscription,
-  Payment,
-  AiUsage
+  Payment
 } from '../models/index.js'
 
 const verifyAllModels = async () => {
@@ -34,8 +33,7 @@ const verifyAllModels = async () => {
     { name: 'XpLedger', model: XpLedger, expectedCollection: 'xpledgers' },
     { name: 'Friendship', model: Friendship, expectedCollection: 'friendships' },
     { name: 'Subscription', model: Subscription, expectedCollection: 'subscriptions' },
-    { name: 'Payment', model: Payment, expectedCollection: 'payments' },
-    { name: 'AiUsage', model: AiUsage, expectedCollection: 'aiusages' }
+    { name: 'Payment', model: Payment, expectedCollection: 'payments' }
   ]
 
   let totalErrors = 0

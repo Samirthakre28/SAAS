@@ -2,24 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/brand/favicon.png" />
+    <link rel="apple-touch-icon" href="/brand/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <meta name="description" content="EUPRESIA - Calm, focused productivity workspace for students." />
-    <title>EUPRESIA | Plan. Execute. Track. Compete. Improve.</title>
-    <script>
-      (function () {
-        try {
-          var stored = localStorage.getItem('student_os_theme') || 'light';
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var isDark = stored === 'dark' || (stored === 'system' && prefersDark);
-          document.documentElement.classList.toggle('dark', isDark);
-          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-        } catch (e) {
-          document.documentElement.classList.remove('dark');
-          document.documentElement.dataset.theme = 'light';
-        }
-      })();
-    </script>
+    <meta name="description" content="EUPRESIA - A calmer way to organize your tasks, build consistent habits, focus on meaningful work, and track your progress." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="EUPRESIA | Plan. Execute. Track. Improve." />
+    <meta property="og:description" content="A calmer way to organize your tasks, build consistent habits, focus on meaningful work, and understand your progress — all in one place." />
+    <title>EUPRESIA | Plan. Execute. Track. Improve.</title>
+    <script src="/theme-init.js"></script>
     <!-- Clean Modern UI Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

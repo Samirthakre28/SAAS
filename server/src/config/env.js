@@ -13,6 +13,13 @@ if (!process.env.MONGO_URI && !process.env.JWT_SECRET) {
 const env = process.env.NODE_ENV || 'development'
 const isProduction = env === 'production'
 
+const PLACEHOLDER_JWT_SECRETS = new Set([
+  'your_jwt_secret_key_minimum_32_chars',
+  'changeme',
+  'secret',
+  'jwt_secret'
+])
+
 // Validate and sanitize JWT_SECRET (Never fallback to empty string)
 const rawJwtSecret = process.env.JWT_SECRET ? process.env.JWT_SECRET.trim() : null
 if (!rawJwtSecret) {
@@ -21,6 +28,13 @@ if (!rawJwtSecret) {
   } else {
     console.warn('⚠️  CONFIG WARNING: JWT_SECRET is not set. Authentication routines will require a valid secret.')
   }
+} else if (
+  isProduction &&
+  (rawJwtSecret.length < 32 || PLACEHOLDER_JWT_SECRETS.has(rawJwtSecret.toLowerCase()))
+) {
+  throw new Error(
+    'FATAL CONFIG ERROR: JWT_SECRET must be at least 32 non-placeholder characters in production.'
+  )
 }
 
 // Validate MONGO_URI
@@ -39,21 +53,11 @@ export const config = {
   mongoUri: rawMongoUri || '',
   jwtSecret: rawJwtSecret, // null if missing, never empty string
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  redisUrl: process.env.REDIS_URL ? process.env.REDIS_URL.trim() : '',
   razorpay: {
     keyId: process.env.RAZORPAY_KEY_ID ? process.env.RAZORPAY_KEY_ID.trim() : '',
     keySecret: process.env.RAZORPAY_KEY_SECRET ? process.env.RAZORPAY_KEY_SECRET.trim() : '',
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ? process.env.RAZORPAY_WEBHOOK_SECRET.trim() : ''
-  },
-  ai: {
-    provider: process.env.AI_PROVIDER ? process.env.AI_PROVIDER.trim().toLowerCase() : 'gemini',
-    apiKey: process.env.AI_API_KEY
-      ? process.env.AI_API_KEY.trim()
-      : process.env.GEMINI_API_KEY
-      ? process.env.GEMINI_API_KEY.trim()
-      : process.env.OPENAI_API_KEY
-      ? process.env.OPENAI_API_KEY.trim()
-      : '',
-    model: process.env.AI_MODEL ? process.env.AI_MODEL.trim() : 'gemini-2.0-flash'
   }
 }
 
