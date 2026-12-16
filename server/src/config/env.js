@@ -10,7 +10,8 @@ if (!process.env.MONGO_URI && !process.env.JWT_SECRET) {
   dotenv.config({ path: path.resolve(__dirname, '../../.env') })
 }
 
-const env = process.env.NODE_ENV || 'development'
+const rawEnv = (process.env.NODE_ENV || '').trim().toLowerCase()
+const env = rawEnv || (process.env.RENDER === 'true' ? 'production' : 'development')
 const isProduction = env === 'production'
 
 const PLACEHOLDER_JWT_SECRETS = new Set([

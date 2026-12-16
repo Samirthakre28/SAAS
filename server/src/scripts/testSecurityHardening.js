@@ -435,6 +435,7 @@ const run = async () => {
 
       // Production cookie options check + production errorHandler masking
       const origEnv = config.env
+      const origRender = process.env.RENDER
       config.env = 'production'
       const prodCookieOpts = getAuthCookieOptions()
       assert.equal(prodCookieOpts.httpOnly, true)
@@ -443,7 +444,7 @@ const run = async () => {
       let maskedStatus = 0
       let maskedBody = null
       errorHandler(
-        new Error('mongodb://secret:pass@host sensitive internal failure'),
+        new Error('mongodb://secret:pass@host failed at /opt/render/project/src/server/app.js'),
         { method: 'GET', originalUrl: '/api/test' },
         {
           statusCode: 500,
@@ -458,12 +459,37 @@ const run = async () => {
         },
         () => {}
       )
-      config.env = origEnv
-
       assert.equal(maskedStatus, 500)
       assert.equal(maskedBody.stack, undefined)
+      assert.equal(maskedBody.errorName, undefined)
       assert.ok(!maskedBody.message.includes('mongodb://'))
-      pass('Payment webhook HMAC/idempotency, HTTPS-only production cookies, and production error masking verified')
+      assert.ok(!maskedBody.message.includes('/opt/render/'))
+
+      // Production 404 check via real Express server (no stack/errorName/paths)
+      const notFoundProd = await apiCall(baseUrl, 'GET', '/auth/register-nonexistent?secret=123')
+      assert.equal(notFoundProd.status, 404)
+      assert.equal(notFoundProd.body.message, 'Resource not found - /auth/register-nonexistent')
+      assert.equal(notFoundProd.body.stack, undefined)
+      assert.equal(notFoundProd.body.errorName, undefined)
+
+      // Hosted Render protection: suppresses stack even if NODE_ENV was left as development
+      config.env = 'development'
+      process.env.RENDER = 'true'
+      const renderNotFound = await apiCall(baseUrl, 'GET', '/nonexistent-render-check')
+      assert.equal(renderNotFound.status, 404)
+      assert.equal(renderNotFound.body.stack, undefined)
+      assert.equal(renderNotFound.body.errorName, undefined)
+
+      // Local development still returns debugging metadata (without Render flag)
+      delete process.env.RENDER
+      const devNotFound = await apiCall(baseUrl, 'GET', '/nonexistent-dev-check')
+      assert.equal(devNotFound.status, 404)
+      assert.equal(devNotFound.body.errorName, 'AppError')
+      assert.ok(typeof devNotFound.body.stack === 'string' && devNotFound.body.stack.length > 0)
+
+      config.env = origEnv
+      if (origRender !== undefined) process.env.RENDER = origRender
+      pass('Payment webhook HMAC/idempotency, HTTPS-only cookies, and prod/dev error masking verified')
     } catch (err) {
       fail('Payment / Cookie / Error masking checks', err)
     }
