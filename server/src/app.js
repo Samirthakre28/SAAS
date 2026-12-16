@@ -21,7 +21,7 @@ app.set('trust proxy', 1)
 app.use(
   helmet({
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-    crossOriginResourcePolicy: { policy: 'same-site' },
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
     hsts:
       config.env === 'production'
         ? { maxAge: 31536000, includeSubDomains: true }
@@ -29,10 +29,10 @@ app.use(
   })
 )
 
-// Cross-Origin Resource Sharing (supports comma-separated CLIENT_URL origins)
+// Cross-Origin Resource Sharing (supports comma-separated CLIENT_URL origins, normalized without trailing slashes)
 const allowedOrigins = String(config.clientUrl || 'http://localhost:5173')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean)
 
 app.use(

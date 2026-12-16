@@ -1,6 +1,12 @@
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
+const resolveApiBaseUrl = (rawUrl) => {
+  const cleaned = typeof rawUrl === 'string' ? rawUrl.trim().replace(/\/+$/, '') : ''
+  if (!cleaned) return '/api'
+  return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`
+}
+
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_URL)
 const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete'])
 
 let inMemoryCsrfToken = null
