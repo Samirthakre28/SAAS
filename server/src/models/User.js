@@ -1,8 +1,8 @@
 import mongoose from 'mongoose'
-import { comparePassword } from '../utils/password.js'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const usernameRegex = /^[a-z0-9_]{3,24}$/
+const AUTH_PROVIDERS = ['local', 'google']
 
 const userSchema = new mongoose.Schema(
   {
@@ -25,9 +25,31 @@ const userSchema = new mongoose.Schema(
       index: true,
       match: [emailRegex, 'Please provide a valid email address']
     },
+    provider: {
+      type: String,
+      enum: {
+        values: AUTH_PROVIDERS,
+        message: '{VALUE} is not a valid authentication provider'
+      },
+      default: 'local',
+      required: true
+    },
+    providerSubject: {
+      type: String,
+      default: null,
+      trim: true
+    },
+    providerEmail: {
+      type: String,
+      default: null,
+      lowercase: true,
+      trim: true,
+      match: [emailRegex, 'Please provide a valid provider email address']
+    },
     passwordHash: {
       type: String,
-      required: [true, 'Password hash is required'],
+      required: false,
+      default: null,
       select: false
     },
     displayName: {
@@ -123,7 +145,7 @@ const userSchema = new mongoose.Schema(
       weekStartsOn: {
         type: String,
         enum: {
-          values: ['monday', 'sunday'],
+          values: ['monday', 'sunday', 'saturday'],
           message: '{VALUE} is not a valid weekStartsOn value'
         },
         default: 'monday',
@@ -171,6 +193,10 @@ const userSchema = new mongoose.Schema(
       default: false
     },
     onboardingCompleted: {
+      type: Boolean,
+      default: false
+    },
+    profileCompleted: {
       type: Boolean,
       default: false
     },
@@ -236,6 +262,14 @@ userSchema.pre('validate', function () {
 
 // Compound index for leaderboard ranking candidate filtering
 userSchema.index({ subscriptionStatus: 1, 'preferences.leaderboardOptIn': 1 })
+// Partial unique index ensures unique external provider subjects while allowing null for local accounts
+userSchema.index(
+  { providerSubject: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { providerSubject: { $type: 'string' } }
+  }
+)
 
 // Ensure passwordHash and internal security fields are never leaked in JSON transforms
 userSchema.set('toJSON', {
@@ -249,12 +283,6 @@ userSchema.set('toJSON', {
     return ret
   }
 })
-
-// Compare candidate password with user's passwordHash
-userSchema.methods.comparePassword = async function (candidatePassword) {
-  if (!this.passwordHash) return false
-  return comparePassword(candidatePassword, this.passwordHash)
-}
 
 const User = mongoose.model('User', userSchema)
 

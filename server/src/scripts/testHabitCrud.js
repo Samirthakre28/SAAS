@@ -10,6 +10,7 @@ import http from 'node:http'
 import app from '../app.js'
 import { connectDB, disconnectDB } from '../config/db.js'
 import { Habit, User } from '../models/index.js'
+import { assertSafeTestEnvironment, createTestUserSession } from './testAuthHelper.js'
 
 let total = 0
 let passed = 0
@@ -35,6 +36,7 @@ const extractCookie = (res) => {
 const run = async () => {
   console.log('🧪 Starting Habit CRUD API Integration Tests...\n')
 
+  assertSafeTestEnvironment()
   const conn = await connectDB()
   if (!conn) {
     console.error('MongoDB unavailable. Cannot run Habit CRUD integration tests.')
@@ -57,34 +59,22 @@ const run = async () => {
   let userBId = null
 
   try {
-    // Setup User A and User B
-    const regA = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        displayName: 'Habit User A',
-        username: userAName,
-        email: userAEmail,
-        password
-      })
+    // Setup User A and User B via test-only Google session helper
+    const sessionA = await createTestUserSession({
+      displayName: 'Habit User A',
+      username: userAName,
+      email: userAEmail
     })
-    const regAJson = await regA.json()
-    const cookieA = extractCookie(regA)
-    userAId = regAJson?.data?.user?.id
+    const cookieA = sessionA.cookie
+    userAId = sessionA.id
 
-    const regB = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        displayName: 'Habit User B',
-        username: userBName,
-        email: userBEmail,
-        password
-      })
+    const sessionB = await createTestUserSession({
+      displayName: 'Habit User B',
+      username: userBName,
+      email: userBEmail
     })
-    const regBJson = await regB.json()
-    const cookieB = extractCookie(regB)
-    userBId = regBJson?.data?.user?.id
+    const cookieB = sessionB.cookie
+    userBId = sessionB.id
 
     assert(Boolean(userAId && cookieA && userBId && cookieB), 'Setup two isolated synthetic users')
 

@@ -38,29 +38,16 @@ export const authRateLimiter = makeLimiter({
 })
 
 /**
- * Dedicated strict rate limiters per password-reset / verification flow so
- * independent user actions (forgot -> reset -> verify) do not starve each other.
+ * Dedicated strict rate limiter for email verification requests.
  */
-export const forgotPasswordRateLimiter = makeLimiter({
-  max: 8,
-  message: 'Too many password reset requests. Please try again after 15 minutes.'
-})
-
-export const resetPasswordRateLimiter = makeLimiter({
-  max: 8,
-  message: 'Too many password reset attempts. Please try again after 15 minutes.'
-})
-
 export const verifyEmailRateLimiter = makeLimiter({
   max: 10,
   message: 'Too many email verification attempts. Please try again after 15 minutes.'
 })
 
-export const passwordResetRateLimiter = forgotPasswordRateLimiter
-
 /**
  * Strict rate limiter for sensitive authenticated account security actions
- * (change password, deactivate account, permanent account deletion).
+ * (deactivate account, permanent account deletion).
  */
 export const sensitiveAccountRateLimiter = makeLimiter({
   max: 10,
@@ -86,10 +73,7 @@ export const socialSearchRateLimiter = makeLimiter({
 export default {
   apiRateLimiter,
   authRateLimiter,
-  forgotPasswordRateLimiter,
-  resetPasswordRateLimiter,
   verifyEmailRateLimiter,
-  passwordResetRateLimiter,
   sensitiveAccountRateLimiter,
   paymentRateLimiter,
   socialSearchRateLimiter

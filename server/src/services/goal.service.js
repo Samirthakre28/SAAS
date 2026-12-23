@@ -1,6 +1,7 @@
 import { Goal, Habit, Task } from '../models/index.js'
 import { addDaysToDateString, getTodayLocalDate, normalizeTimeZone } from '../utils/date.js'
 import { AppError } from '../utils/errors.js'
+import { getUserEntitlement } from './subscription.service.js'
 
 const computeProgressPercentage = (currentMetric, targetMetric) => {
   const target = Math.max(1, Number(targetMetric) || 1)
@@ -51,6 +52,21 @@ export const createGoal = async ({ userId, userTimeZone, payload }) => {
 
   const connectedHabits = await verifyOwnedHabits(userId, payload.connectedHabits)
   const progressPercentage = computeProgressPercentage(payload.currentMetric, payload.targetMetric)
+  const initialStatus = progressPercentage >= 100 ? 'completed' : 'active'
+
+  if (initialStatus === 'active') {
+    const entitlement = await getUserEntitlement(userId)
+    if (!entitlement.isPremium && entitlement.activeGoalsLimit !== null) {
+      const activeCount = await Goal.countDocuments({ userId, status: 'active' })
+      if (activeCount >= entitlement.activeGoalsLimit) {
+        throw new AppError(
+          `Free plan supports up to ${entitlement.activeGoalsLimit} active goal. Upgrade to a EUPRESIA Pass for unlimited goals.`,
+          403,
+          'FREE_GOAL_LIMIT_REACHED'
+        )
+      }
+    }
+  }
 
   const goal = await Goal.create({
     userId,
@@ -63,7 +79,7 @@ export const createGoal = async ({ userId, userTimeZone, payload }) => {
     targetMetric: payload.targetMetric,
     currentMetric: payload.currentMetric,
     unit: payload.unit,
-    status: progressPercentage >= 100 ? 'completed' : 'active',
+    status: initialStatus,
     connectedHabits,
     progressPercentage
   })
@@ -157,6 +173,19 @@ export const updateGoal = async ({ userId, goalId, updates }) => {
   goal.progress = goal.progressPercentage
 
   if (updates.status !== undefined) {
+    if (updates.status === 'active' && goal.status !== 'active') {
+      const entitlement = await getUserEntitlement(userId)
+      if (!entitlement.isPremium && entitlement.activeGoalsLimit !== null) {
+        const activeCount = await Goal.countDocuments({ userId, status: 'active', _id: { $ne: goal._id } })
+        if (activeCount >= entitlement.activeGoalsLimit) {
+          throw new AppError(
+            `Free plan supports up to ${entitlement.activeGoalsLimit} active goal. Upgrade to a EUPRESIA Pass for unlimited goals.`,
+            403,
+            'FREE_GOAL_LIMIT_REACHED'
+          )
+        }
+      }
+    }
     goal.status = updates.status
   } else if (goal.progressPercentage >= 100 && goal.status === 'active') {
     goal.status = 'completed'

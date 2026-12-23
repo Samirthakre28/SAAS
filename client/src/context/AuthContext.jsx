@@ -48,31 +48,41 @@ export const AuthProvider = ({ children }) => {
     }
   }, [])
 
-  const register = useCallback(async ({ displayName, username, email, password }) => {
+  const googleSignIn = useCallback(async (idToken) => {
     try {
-      const response = await authApi.register({ displayName, username, email, password })
-      const registeredUser = response.data?.data?.user
-      if (!response.data?.success || !registeredUser) {
-        throw new Error('Registration did not return a valid user session.')
+      const response = await authApi.googleAuth(idToken)
+      const authedUser = response.data?.data?.user
+      if (!response.data?.success || !authedUser) {
+        throw new Error('Google sign-in did not return a valid user session.')
       }
-      setUser(registeredUser)
-      return registeredUser
+      setUser(authedUser)
+      return {
+        user: authedUser,
+        isNewUser: Boolean(response.data?.data?.isNewUser),
+        needsProfileCompletion: Boolean(
+          response.data?.data?.needsProfileCompletion ?? !authedUser.profileCompleted
+        )
+      }
     } catch (error) {
-      throw new Error(getApiErrorMessage(error, 'Unable to create account. Please try again.'))
+      throw new Error(
+        getApiErrorMessage(error, 'Unable to sign in with Google. Please try again.')
+      )
     }
   }, [])
 
-  const login = useCallback(async ({ email, password }) => {
+  const completeProfile = useCallback(async ({ displayName, username }) => {
     try {
-      const response = await authApi.login({ email, password })
-      const loggedInUser = response.data?.data?.user
-      if (!response.data?.success || !loggedInUser) {
-        throw new Error('Authentication did not return a valid user session.')
+      const response = await authApi.completeProfile({ displayName, username })
+      const updatedUser = response.data?.data?.user
+      if (!response.data?.success || !updatedUser) {
+        throw new Error('Profile completion did not return an updated user profile.')
       }
-      setUser(loggedInUser)
-      return loggedInUser
+      setUser(updatedUser)
+      return updatedUser
     } catch (error) {
-      throw new Error(getApiErrorMessage(error, 'Invalid email or password.'))
+      throw new Error(
+        getApiErrorMessage(error, 'Unable to complete your profile. Please try again.')
+      )
     }
   }, [])
 
@@ -91,9 +101,10 @@ export const AuthProvider = ({ children }) => {
     setUser,
     isLoading,
     isAuthenticated: Boolean(user),
+    needsProfileCompletion: Boolean(user && !user.profileCompleted),
     checkAuth,
-    register,
-    login,
+    googleSignIn,
+    completeProfile,
     logout
   }
 

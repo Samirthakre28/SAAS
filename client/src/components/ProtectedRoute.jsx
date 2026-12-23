@@ -3,8 +3,8 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 
-export const ProtectedRoute = ({ redirectPath = '/login' }) => {
-  const { isAuthenticated, isLoading } = useAuth()
+export const ProtectedRoute = ({ redirectPath = '/login', requireCompletedProfile = true }) => {
+  const { user, isAuthenticated, isLoading } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
@@ -18,6 +18,15 @@ export const ProtectedRoute = ({ redirectPath = '/login' }) => {
 
   if (!isAuthenticated) {
     return <Navigate to={redirectPath} state={{ from: location }} replace />
+  }
+
+  if (
+    requireCompletedProfile &&
+    user &&
+    !user.profileCompleted &&
+    location.pathname !== '/complete-profile'
+  ) {
+    return <Navigate to="/complete-profile" state={{ from: location }} replace />
   }
 
   return <Outlet />

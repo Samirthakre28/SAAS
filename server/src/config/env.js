@@ -55,6 +55,9 @@ export const config = {
   jwtSecret: rawJwtSecret, // null if missing, never empty string
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   redisUrl: process.env.REDIS_URL ? process.env.REDIS_URL.trim() : '',
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID ? process.env.GOOGLE_CLIENT_ID.trim() : ''
+  },
   razorpay: {
     keyId: process.env.RAZORPAY_KEY_ID ? process.env.RAZORPAY_KEY_ID.trim() : '',
     keySecret: process.env.RAZORPAY_KEY_SECRET ? process.env.RAZORPAY_KEY_SECRET.trim() : '',

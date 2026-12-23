@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AreaChart,
   Area,
@@ -58,13 +59,18 @@ export const Analysis = () => {
   const [summary, setSummary] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [premiumRequired, setPremiumRequired] = useState(false)
 
   const fetchSummary = useCallback(async () => {
     setError('')
+    setPremiumRequired(false)
     try {
       const response = await analyticsApi.getSummary({ range: timeRange })
       setSummary(response.data?.data || null)
     } catch (err) {
+      if (err?.response?.status === 403) {
+        setPremiumRequired(true)
+      }
       setError(getApiErrorMessage(err, 'Failed to load productivity analytics.'))
     } finally {
       setIsLoading(false)
@@ -76,6 +82,7 @@ export const Analysis = () => {
     if (!isAuthenticated) {
       setSummary(null)
       setError('')
+      setPremiumRequired(false)
       setIsLoading(false)
       return
     }
@@ -86,8 +93,12 @@ export const Analysis = () => {
         if (!isMounted) return
         setSummary(response.data?.data || null)
         setError('')
+        setPremiumRequired(false)
       } catch (err) {
         if (!isMounted) return
+        if (err?.response?.status === 403) {
+          setPremiumRequired(true)
+        }
         setError(getApiErrorMessage(err, 'Failed to load productivity analytics.'))
       } finally {
         if (isMounted) setIsLoading(false)
@@ -179,15 +190,31 @@ export const Analysis = () => {
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between gap-3"
+          className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between gap-3 flex-wrap"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="ghost" size="xs" onClick={fetchSummary}>
-            Retry
-          </Button>
+          <div className="flex items-center gap-2">
+            {premiumRequired && (
+              <>
+                <Button variant="secondary" size="xs" onClick={() => setTimeRange('7d')}>
+                  View 7 Days
+                </Button>
+                <Link to="/settings?tab=billing">
+                  <Button variant="primary" size="xs">
+                    Upgrade Pass
+                  </Button>
+                </Link>
+              </>
+            )}
+            {!premiumRequired && (
+              <Button variant="ghost" size="xs" onClick={fetchSummary}>
+                Retry
+              </Button>
+            )}
+          </div>
         </div>
       )}
 

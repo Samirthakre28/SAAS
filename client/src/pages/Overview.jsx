@@ -247,10 +247,11 @@ export const Overview = () => {
   const completedHabitsCount = scheduledHabits.filter((h) => h.completedToday).length
   const completedTasksCount = tasks.filter((t) => t.status === 'completed').length
 
-  const todayScore = analytics?.today?.score ?? 0
-  const habitPct = analytics?.today?.components?.habitConsistency?.score ?? (scheduledHabits.length > 0 ? Math.round((completedHabitsCount / scheduledHabits.length) * 100) : 0)
-  const taskPct = analytics?.today?.components?.taskCompletion?.score ?? (tasks.length > 0 ? Math.round((completedTasksCount / tasks.length) * 100) : 0)
-  const focusPct = analytics?.today?.components?.focusTarget?.score ?? Math.min(100, Math.round(((focusStats.todayMinutes || 0) / 120) * 100))
+  const todayMetrics = analytics?.today || null
+  const habitPct = todayMetrics?.components?.habits?.score ?? 0
+  const taskPct = todayMetrics?.components?.tasks?.score ?? 0
+  const focusPct = todayMetrics?.components?.focus?.score ?? 0
+  const todayScore = todayMetrics?.score ?? 0
   const chartData = analytics?.chartData || []
 
   if (loading) {
@@ -366,7 +367,7 @@ export const Overview = () => {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
                   <XAxis
-                    dataKey="label"
+                    dataKey="day"
                     stroke="var(--chart-axis)"
                     fontSize={11}
                     tickLine={false}

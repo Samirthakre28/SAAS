@@ -17,8 +17,7 @@ import { LoginRequiredModal } from './components/LoginRequiredModal'
 import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
 import { Register } from './pages/Register'
-import { ForgotPassword } from './pages/ForgotPassword'
-import { ResetPassword } from './pages/ResetPassword'
+import { CompleteProfile } from './pages/CompleteProfile'
 import { VerifyEmail } from './pages/VerifyEmail'
 import { Onboarding } from './pages/Onboarding'
 import { PrivacyPolicy } from './pages/PrivacyPolicy'
@@ -54,13 +53,14 @@ export const App = () => {
                 <Route path="terms" element={<TermsOfService />} />
                 <Route path="support" element={<Support />} />
 
-                {/* Authentication Flow */}
+                {/* Authentication Flow (Google-Only) */}
                 <Route element={<AuthLayout />}>
                   <Route path="login" element={<Login />} />
                   <Route path="register" element={<Register />} />
-                  <Route path="forgot-password" element={<ForgotPassword />} />
-                  <Route path="reset-password" element={<ResetPassword />} />
                   <Route path="verify-email" element={<VerifyEmail />} />
+                  <Route element={<ProtectedRoute requireCompletedProfile={false} />}>
+                    <Route path="complete-profile" element={<CompleteProfile />} />
+                  </Route>
                 </Route>
 
                 {/* Guest-Accessible Application Exploration Routes */}

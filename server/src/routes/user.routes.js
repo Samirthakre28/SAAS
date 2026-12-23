@@ -1,8 +1,8 @@
 import { Router } from 'express'
 import {
+  getExportData,
   getProfile,
   patchProfile,
-  postChangePassword,
   postDeactivateAccount,
   postDeleteAccount
 } from '../controllers/user.controller.js'
@@ -13,8 +13,8 @@ const userRouter = Router()
 
 userRouter.use(requireAuth)
 userRouter.get('/profile', getProfile)
+userRouter.get('/export', getExportData)
 userRouter.patch('/profile', patchProfile)
-userRouter.post('/change-password', sensitiveAccountRateLimiter, postChangePassword)
 userRouter.post('/deactivate', sensitiveAccountRateLimiter, postDeactivateAccount)
 userRouter.post('/delete-account', sensitiveAccountRateLimiter, postDeleteAccount)
 

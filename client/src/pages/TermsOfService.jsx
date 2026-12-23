@@ -50,7 +50,7 @@ export const TermsOfService = () => {
           <section className="space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed">
             <h2 className="text-base font-bold text-[var(--text-primary)]">3. Account Security & Acceptable Use</h2>
             <p>
-              You are responsible for safeguarding your password. Automated abuse, attempts to tamper with XP/payment payloads, or accessing another user&apos;s account data are strictly prohibited.
+              You are responsible for safeguarding access to the Google account linked to your EUPRESIA profile. Automated abuse, attempts to tamper with XP/payment payloads, or accessing another user&apos;s account data are strictly prohibited.
             </p>
           </section>
 

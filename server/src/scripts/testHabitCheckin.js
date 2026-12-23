@@ -11,6 +11,7 @@ import app from '../app.js'
 import { connectDB, disconnectDB } from '../config/db.js'
 import { ActivityEvent, Habit, HabitLog, User, XpLedger } from '../models/index.js'
 import { addDaysToDateString, getTodayLocalDate, getYesterdayLocalDate } from '../utils/date.js'
+import { assertSafeTestEnvironment, createTestUserSession } from './testAuthHelper.js'
 
 let total = 0
 let passed = 0
@@ -45,6 +46,7 @@ const getNetXpForHabitDate = async (userId, habitId, scheduledDate) => {
 const run = async () => {
   console.log('🧪 Starting Habit Check-in, Undo, Streak & XP Integration Tests...\n')
 
+  assertSafeTestEnvironment()
   const conn = await connectDB()
   if (!conn) {
     console.error('MongoDB unavailable. Cannot run check-in integration tests.')
@@ -73,34 +75,22 @@ const run = async () => {
   let userBId = null
 
   try {
-    // Setup two users
-    const regA = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        displayName: 'Checkin User A',
-        username: userAName,
-        email: userAEmail,
-        password
-      })
+    // Setup two users via test-only Google session helper
+    const sessionA = await createTestUserSession({
+      displayName: 'Checkin User A',
+      username: userAName,
+      email: userAEmail
     })
-    const regAJson = await regA.json()
-    const cookieA = extractCookie(regA)
-    userAId = regAJson?.data?.user?.id
+    const cookieA = sessionA.cookie
+    userAId = sessionA.id
 
-    const regB = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        displayName: 'Checkin User B',
-        username: userBName,
-        email: userBEmail,
-        password
-      })
+    const sessionB = await createTestUserSession({
+      displayName: 'Checkin User B',
+      username: userBName,
+      email: userBEmail
     })
-    const regBJson = await regB.json()
-    const cookieB = extractCookie(regB)
-    userBId = regBJson?.data?.user?.id
+    const cookieB = sessionB.cookie
+    userBId = sessionB.id
 
     assert(Boolean(userAId && cookieA && userBId && cookieB), 'Setup two isolated synthetic users')
 

@@ -105,7 +105,7 @@ export const LoginRequiredModal = () => {
             onClick={handleGoToRegister}
             className="w-full"
           >
-            Create your free account
+            Continue with Google
           </Button>
           <Button
             variant="secondary"
@@ -113,7 +113,7 @@ export const LoginRequiredModal = () => {
             onClick={handleGoToLogin}
             className="w-full"
           >
-            Already have an account? Log in
+            Sign in to existing account
           </Button>
         </div>
 

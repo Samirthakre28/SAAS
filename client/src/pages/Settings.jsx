@@ -24,6 +24,7 @@ import {
 import { Card } from '../components/ui/Card.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
+import { GoogleSignInButton } from '../components/GoogleSignInButton.jsx'
 
 const getPrefsKey = (userId) =>
   userId ? `eupresia_preferences_${userId}` : 'eupresia_preferences_guest'
@@ -93,12 +94,12 @@ const loadRazorpayScript = () => {
 export const Settings = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { user: authUser, logout } = useAuth()
+  const { user: authUser, setUser, logout } = useAuth()
   const { themeMode, setThemeMode } = useTheme()
   const initialTab = searchParams.get('tab') || 'account'
   const [activeTab, setActiveTab] = useState(initialTab)
   const [settings, setSettings] = useState(() => loadStoredPreferences(authUser?.id))
-  const [saveFeedback, setSaveFeedback] = useState('')
+  const [saveFeedback, setSaveFeedback] = useState({ type: '', text: '' })
   const [exporting, setExporting] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
@@ -108,17 +109,15 @@ export const Settings = () => {
   const [billingLoading, setBillingLoading] = useState(false)
   const [checkoutBusyPlan, setCheckoutBusyPlan] = useState('')
   const [paymentMessage, setPaymentMessage] = useState({ type: '', text: '' })
-  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' })
-  const [passwordBusy, setPasswordBusy] = useState(false)
-  const [passwordFeedback, setPasswordFeedback] = useState({ type: '', text: '' })
-  const [deactivatePassword, setDeactivatePassword] = useState('')
   const [deactivateBusy, setDeactivateBusy] = useState(false)
   const [deactivateError, setDeactivateError] = useState('')
-  const [deleteForm, setDeleteForm] = useState({ password: '', confirmationText: '' })
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [verifyBusy, setVerifyBusy] = useState(false)
   const [verifyFeedback, setVerifyFeedback] = useState('')
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [linkFeedback, setLinkFeedback] = useState({ type: '', text: '' })
 
   const loadSubscriptionData = useCallback(async () => {
     setBillingLoading(true)
@@ -152,7 +151,9 @@ export const Settings = () => {
         const basePrefs = loadStoredPreferences(remoteUser?.id || authUser?.id)
         if (remoteUser) {
           setSettings(() => {
-            const weekVal = remoteUser.preferences?.weekStartsOn === 'sunday' ? 'Sunday' : 'Monday'
+            const rawWeek = remoteUser.preferences?.weekStartsOn
+            const weekVal =
+              rawWeek === 'sunday' ? 'Sunday' : rawWeek === 'saturday' ? 'Saturday' : 'Monday'
             const hydrated = {
               ...basePrefs,
               timezone: remoteUser.timezone || basePrefs.timezone,
@@ -216,6 +217,14 @@ export const Settings = () => {
           email: authUser?.email || ''
         },
         theme: { color: '#A58C69' },
+        modal: {
+          ondismiss: () => {
+            setPaymentMessage({
+              type: 'info',
+              text: 'Checkout was closed before payment completion. No amount was charged.'
+            })
+          }
+        },
         handler: async (response) => {
           try {
             await paymentsApi.verifyPayment({
@@ -270,16 +279,16 @@ export const Settings = () => {
 
   // Trigger feedback banner
   const triggerSuccess = (message) => {
-    setSaveFeedback(message)
-    setTimeout(() => {
-      setSaveFeedback('')
-    }, 3500)
+    setSaveFeedback({ type: 'success', text: message })
+  }
+
+  const triggerError = (message) => {
+    setSaveFeedback({ type: 'error', text: message })
   }
 
   // Save handlers per section
   const handleSaveAccountPreferences = async (e) => {
     e.preventDefault()
-    persistLocalPreferences(authUser?.id, settings)
     try {
       await usersApi.updateProfile({
         timezone: settings.timezone,
@@ -287,59 +296,69 @@ export const Settings = () => {
           weekStartsOn: settings.weekStartsOn.toLowerCase()
         }
       })
+      persistLocalPreferences(authUser?.id, settings)
       triggerSuccess('Timezone and calendar preferences saved to your account.')
     } catch (err) {
-      triggerSuccess(getApiErrorMessage(err, 'Failed to save preferences.'))
+      triggerError(getApiErrorMessage(err, 'Failed to save preferences.'))
     }
   }
 
   const handleUpdateVisibility = async (visibilityValue, label) => {
+    const previous = settings.profileVisibility
     setSettings((prev) => ({ ...prev, profileVisibility: visibilityValue }))
     try {
       await usersApi.updateProfile({ visibility: visibilityValue })
       triggerSuccess(`Profile visibility saved as ${label}.`)
     } catch (err) {
-      triggerSuccess(getApiErrorMessage(err, 'Failed to update visibility.'))
+      setSettings((prev) => ({ ...prev, profileVisibility: previous }))
+      triggerError(getApiErrorMessage(err, 'Failed to update visibility.'))
     }
   }
 
   const handleToggleLeaderboardOptIn = async () => {
-    const nextVal = !settings.showOnLeaderboard
+    const previous = settings.showOnLeaderboard
+    const nextVal = !previous
     setSettings((prev) => ({ ...prev, showOnLeaderboard: nextVal }))
     try {
       await usersApi.updateProfile({ preferences: { leaderboardOptIn: nextVal } })
       triggerSuccess('Leaderboard opt-in preference saved.')
     } catch (err) {
-      triggerSuccess(getApiErrorMessage(err, 'Failed to update leaderboard preference.'))
+      setSettings((prev) => ({ ...prev, showOnLeaderboard: previous }))
+      triggerError(getApiErrorMessage(err, 'Failed to update leaderboard preference.'))
     }
   }
 
-  const handleChangePassword = async (e) => {
-    e.preventDefault()
-    if (passwordBusy) return
-    setPasswordBusy(true)
-    setPasswordFeedback({ type: '', text: '' })
+  const handleLinkGoogleCredential = async (idToken) => {
+    if (linkBusy) return
+    setLinkBusy(true)
+    setLinkFeedback({ type: '', text: '' })
     try {
-      await usersApi.changePassword(passwordForm)
-      setPasswordForm({ currentPassword: '', newPassword: '' })
-      setPasswordFeedback({ type: 'success', text: "Password updated. You're all set." })
+      const response = await authApi.linkGoogle(idToken)
+      const updatedUser = response.data?.data?.user
+      if (updatedUser) {
+        setUser(updatedUser)
+      }
+      setLinkFeedback({
+        type: 'success',
+        text: 'Google account linked cleanly.'
+      })
     } catch (err) {
-      setPasswordFeedback({
+      setLinkFeedback({
         type: 'error',
-        text: getApiErrorMessage(err, 'Unable to change password.')
+        text: getApiErrorMessage(err, 'Unable to link Google account.')
       })
     } finally {
-      setPasswordBusy(false)
+      setLinkBusy(false)
     }
   }
 
   const handleDeactivateAccount = async (e) => {
     e.preventDefault()
-    if (deactivateBusy || !deactivatePassword) return
+    if (deactivateBusy) return
     setDeactivateBusy(true)
     setDeactivateError('')
     try {
-      await usersApi.deactivateAccount(deactivatePassword)
+      await usersApi.deactivateAccount()
       await logout().catch(() => {})
       navigate('/login', { replace: true })
     } catch (err) {
@@ -367,13 +386,14 @@ export const Settings = () => {
 
   const handleDeleteAccount = async (e) => {
     e.preventDefault()
-    if (deleteBusy || !deleteForm.password || deleteForm.confirmationText.trim() !== 'DELETE') return
+    if (deleteBusy || deleteConfirmation.trim() !== 'DELETE') {
+      return
+    }
     setDeleteBusy(true)
     setDeleteError('')
     try {
       await usersApi.deleteAccount({
-        password: deleteForm.password,
-        confirmationText: deleteForm.confirmationText.trim()
+        confirmationText: deleteConfirmation.trim()
       })
       await logout().catch(() => {})
       navigate('/login', { replace: true })
@@ -426,45 +446,49 @@ export const Settings = () => {
           nextPrefs?.achievementAlerts
       )
       await usersApi.updateProfile({ preferences: { notificationsEnabled: anyEnabled } })
-    } catch {
-      // Local preference already persisted
+      triggerSuccess('Notification preference updated.')
+    } catch (err) {
+      triggerError(getApiErrorMessage(err, 'Saved in browser, but failed to sync notification setting.'))
     }
-    triggerSuccess('Notification preference updated.')
   }
 
   const handleResetDefaults = () => {
     setSettings(DEFAULT_SETTINGS)
     persistLocalPreferences(authUser?.id, DEFAULT_SETTINGS)
-    triggerSuccess('All preferences restored to default values.')
+    triggerSuccess('All local preferences restored to default values.')
   }
 
-  const handleExportData = () => {
+  const handleExportData = async () => {
+    if (exporting) return
     setExporting(true)
-    setTimeout(() => {
-      setExporting(false)
+    try {
+      const res = await usersApi.exportData()
+      const exported = res.data?.data
+      if (!exported) {
+        throw new Error('Export did not return account data.')
+      }
       const exportPayload = {
-        exportedAt: new Date().toISOString(),
-        user: {
-          id: authUser?.id || '',
-          username: authUser?.username || 'student',
-          displayName: authUser?.displayName || 'Student',
-          email: authUser?.email || '',
-          institution: authUser?.institution || '',
-          degree: authUser?.degree || ''
-        },
-        localPreferences: settings,
-        note: 'EUPRESIA Account Export'
+        ...exported,
+        browserPreferences: settings
       }
 
-      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportPayload, null, 2))
+      const dataStr =
+        'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportPayload, null, 2))
       const downloadAnchor = document.createElement('a')
       downloadAnchor.setAttribute('href', dataStr)
-      downloadAnchor.setAttribute('download', `student_os_settings_${authUser?.username || 'student'}.json`)
+      downloadAnchor.setAttribute(
+        'download',
+        `eupresia_export_${exported.user?.username || authUser?.username || 'student'}.json`
+      )
       document.body.appendChild(downloadAnchor)
       downloadAnchor.click()
       downloadAnchor.remove()
-      triggerSuccess('Your account archive is ready.')
-    }, 600)
+      triggerSuccess('Your account data export is ready.')
+    } catch (err) {
+      triggerError(getApiErrorMessage(err, 'Unable to export account data.'))
+    } finally {
+      setExporting(false)
+    }
   }
 
   const navTabs = [
@@ -512,17 +536,29 @@ export const Settings = () => {
         </Button>
       </div>
 
-      {/* Local Feedback Banner */}
-      {saveFeedback && (
-        <div className="p-3 rounded-xl bg-[var(--bg-cream)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-150">
+      {/* Feedback Banner */}
+      {saveFeedback.text && (
+        <div
+          role={saveFeedback.type === 'error' ? 'alert' : 'status'}
+          className={`p-3 rounded-xl border text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-150 ${
+            saveFeedback.type === 'error'
+              ? 'bg-rose-500/10 border-rose-500/40 text-[var(--text-primary)]'
+              : 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
-            <span className="font-semibold">{saveFeedback}</span>
+            {saveFeedback.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
+            )}
+            <span className="font-semibold">{saveFeedback.text}</span>
           </div>
           <button
             type="button"
-            onClick={() => setSaveFeedback('')}
-            className="text-[var(--text-primary)] hover:text-[var(--text-primary)] ml-2 text-xs"
+            onClick={() => setSaveFeedback({ type: '', text: '' })}
+            aria-label="Dismiss message"
+            className="text-[var(--text-primary)] hover:text-[var(--text-primary)] ml-2 text-xs cursor-pointer"
           >
             ✕
           </button>
@@ -711,10 +747,12 @@ export const Settings = () => {
                         setThemeMode(opt.id)
                         try {
                           await usersApi.updateProfile({ preferences: { theme: opt.id } })
-                        } catch {
-                          // Theme already persisted locally by ThemeContext
+                          triggerSuccess(`Theme updated to ${opt.title}.`)
+                        } catch (err) {
+                          triggerError(
+                            getApiErrorMessage(err, 'Theme updated locally, but failed to sync to account.')
+                          )
                         }
-                        triggerSuccess(`Theme updated to ${opt.title}.`)
                       }}
                       className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                         active
@@ -778,8 +816,13 @@ export const Settings = () => {
                       type="time"
                       value={settings.dailyReminderTime}
                       onChange={(e) => {
-                        setSettings({ ...settings, dailyReminderTime: e.target.value })
-                        triggerSuccess(`Daily reminder time set to ${e.target.value}`)
+                        const nextVal = e.target.value
+                        setSettings((prev) => {
+                          const next = { ...prev, dailyReminderTime: nextVal }
+                          persistLocalPreferences(authUser?.id, next)
+                          return next
+                        })
+                        triggerSuccess(`Daily reminder time set to ${nextVal}`)
                       }}
                       className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
                     />
@@ -1095,7 +1138,13 @@ export const Settings = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSettings({ ...settings, autoStartBreaks: !settings.autoStartBreaks })}
+                  onClick={() =>
+                    setSettings((prev) => {
+                      const next = { ...prev, autoStartBreaks: !prev.autoStartBreaks }
+                      persistLocalPreferences(authUser?.id, next)
+                      return next
+                    })
+                  }
                   className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
                     settings.autoStartBreaks ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                   }`}
@@ -1115,7 +1164,13 @@ export const Settings = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSettings({ ...settings, soundAlerts: !settings.soundAlerts })}
+                  onClick={() =>
+                    setSettings((prev) => {
+                      const next = { ...prev, soundAlerts: !prev.soundAlerts }
+                      persistLocalPreferences(authUser?.id, next)
+                      return next
+                    })
+                  }
                   className={`w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
                     settings.soundAlerts ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-default)]'
                   }`}
@@ -1360,7 +1415,7 @@ export const Settings = () => {
                 disabled={exporting}
                 onClick={handleExportData}
               >
-                {exporting ? 'Packaging Archive...' : 'Export Local JSON Data'}
+                {exporting ? 'Exporting Account Data...' : 'Export Account Data (JSON)'}
               </Button>
 
               <Button
@@ -1376,45 +1431,52 @@ export const Settings = () => {
             </div>
           </Card>
 
-          {/* Change Password */}
+          {/* Google Sign-In Connection */}
           <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
-            <div className="border-b border-[var(--border-default)] pb-3">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">Change Password</h2>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Update your account password (minimum 8 characters).
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">Google Sign-In Connection</h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {authUser?.isGoogleLinked
+                    ? `Connected with Google${authUser?.providerEmail ? ` (${authUser.providerEmail})` : ''}.`
+                    : 'Link your matching Google account to sign in securely.'}
+                </p>
+              </div>
+              <Badge variant={authUser?.isGoogleLinked ? 'success' : 'secondary'}>
+                {authUser?.isGoogleLinked ? 'Linked' : 'Not linked'}
+              </Badge>
             </div>
-            {passwordFeedback.text && (
-              <p className={`text-xs ${passwordFeedback.type === 'success' ? 'text-[var(--text-primary)]' : 'text-[var(--text-primary)]'}`}>
-                {passwordFeedback.text}
-              </p>
+
+            {linkFeedback.text && (
+              <div
+                role={linkFeedback.type === 'error' ? 'alert' : 'status'}
+                className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                  linkFeedback.type === 'error'
+                    ? 'bg-rose-500/10 border-rose-500/40 text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-cream)] border-[var(--border-default)] text-[var(--text-primary)]'
+                }`}
+              >
+                {linkFeedback.type === 'error' ? (
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
+                )}
+                <span>{linkFeedback.text}</span>
+              </div>
             )}
-            <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-              <div>
-                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Current Password</label>
-                <input
-                  type="password"
-                  required
-                  value={passwordForm.currentPassword}
-                  onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
-                />
+
+            {authUser?.isGoogleLinked ? (
+              <div className="text-xs text-[var(--text-secondary)]">
+                Your EUPRESIA account uses Google-only sign-in with encrypted HttpOnly sessions.
               </div>
-              <div>
-                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">New Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={passwordForm.newPassword}
-                  onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
-                />
-              </div>
-              <Button type="submit" variant="secondary" size="sm" disabled={passwordBusy}>
-                {passwordBusy ? 'Updating...' : 'Update Password'}
-              </Button>
-            </form>
+            ) : (
+              <GoogleSignInButton
+                onCredential={handleLinkGoogleCredential}
+                onError={(message) => setLinkFeedback({ type: 'error', text: message })}
+                disabled={linkBusy}
+                isBusy={linkBusy}
+              />
+            )}
           </Card>
 
           {/* Account Deactivation */}
@@ -1422,23 +1484,20 @@ export const Settings = () => {
             <div className="border-b border-[var(--border-default)] pb-3">
               <h2 className="text-base font-bold text-[var(--text-primary)]">Deactivate Account</h2>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Deactivating disables login and hides your profile while preserving audit integrity. Enter your password to confirm.
+                Deactivating disables login and hides your profile while preserving audit integrity.
               </p>
             </div>
-            {deactivateError && <p className="text-xs text-[var(--text-primary)]">{deactivateError}</p>}
-            <form onSubmit={handleDeactivateAccount} className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
-              <div className="flex-1">
-                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Confirm Password</label>
-                <input
-                  type="password"
-                  required
-                  value={deactivatePassword}
-                  onChange={(e) => setDeactivatePassword(e.target.value)}
-                  placeholder="Enter your current password"
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)]"
-                />
+            {deactivateError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs text-[var(--text-primary)] flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span>{deactivateError}</span>
               </div>
-              <Button type="submit" variant="danger" size="sm" disabled={deactivateBusy || !deactivatePassword}>
+            )}
+            <form onSubmit={handleDeactivateAccount} className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+              <Button type="submit" variant="danger" size="sm" disabled={deactivateBusy}>
                 {deactivateBusy ? 'Deactivating...' : 'Deactivate Account'}
               </Button>
             </form>
@@ -1452,26 +1511,23 @@ export const Settings = () => {
                 Deleting your account immediately removes your personal habits, goals, tasks, focus sessions, XP history, and friend connections, and schedules full account erasure within 30 days. Payment and subscription records are retained solely for statutory tax and billing compliance.
               </p>
             </div>
-            {deleteError && <p className="text-xs text-[var(--text-primary)]">{deleteError}</p>}
-            <form onSubmit={handleDeleteAccount} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-              <div>
-                <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Password</label>
-                <input
-                  type="password"
-                  required
-                  value={deleteForm.password}
-                  onChange={(e) => setDeleteForm({ ...deleteForm, password: e.target.value })}
-                  placeholder="Enter your password"
-                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-active)]"
-                />
+            {deleteError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs text-[var(--text-primary)] flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span>{deleteError}</span>
               </div>
+            )}
+            <form onSubmit={handleDeleteAccount} className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
               <div>
                 <label className="block text-[11px] font-bold text-[var(--text-primary)] mb-1">Type DELETE to confirm</label>
                 <input
                   type="text"
                   required
-                  value={deleteForm.confirmationText}
-                  onChange={(e) => setDeleteForm({ ...deleteForm, confirmationText: e.target.value })}
+                  value={deleteConfirmation}
+                  onChange={(e) => setDeleteConfirmation(e.target.value)}
                   placeholder="DELETE"
                   className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] font-mono focus:outline-none focus:border-[var(--border-active)]"
                 />
@@ -1480,7 +1536,7 @@ export const Settings = () => {
                 type="submit"
                 variant="danger"
                 size="sm"
-                disabled={deleteBusy || !deleteForm.password || deleteForm.confirmationText.trim() !== 'DELETE'}
+                disabled={deleteBusy || deleteConfirmation.trim() !== 'DELETE'}
               >
                 {deleteBusy ? 'Deleting...' : 'Delete Account'}
               </Button>

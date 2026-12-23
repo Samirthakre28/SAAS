@@ -12,6 +12,7 @@ import { connectDB, disconnectDB } from '../config/db.js'
 import { ActivityEvent, FocusSession, Habit, HabitLog, Task, User, XpLedger } from '../models/index.js'
 import { computeWeightedProductivityScore } from '../services/analytics.service.js'
 import { getTodayLocalDate } from '../utils/date.js'
+import { assertSafeTestEnvironment, createTestUserSession } from './testAuthHelper.js'
 
 let total = 0
 let passed = 0
@@ -98,6 +99,7 @@ const run = async () => {
   // -------------------------------------------------------------
   // LIVE HTTP + MONGODB TESTS
   // -------------------------------------------------------------
+  assertSafeTestEnvironment()
   const conn = await connectDB()
   if (!conn) {
     console.error('MongoDB unavailable.')
@@ -123,33 +125,21 @@ const run = async () => {
   let userBId = null
 
   try {
-    const regA = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        displayName: 'Track User A',
-        username: userAName,
-        email: userAEmail,
-        password
-      })
+    const sessionA = await createTestUserSession({
+      displayName: 'Track User A',
+      username: userAName,
+      email: userAEmail
     })
-    const regAJson = await regA.json()
-    const cookieA = extractCookie(regA)
-    userAId = regAJson?.data?.user?.id
+    const cookieA = sessionA.cookie
+    userAId = sessionA.id
 
-    const regB = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        displayName: 'Track User B',
-        username: userBName,
-        email: userBEmail,
-        password
-      })
+    const sessionB = await createTestUserSession({
+      displayName: 'Track User B',
+      username: userBName,
+      email: userBEmail
     })
-    const regBJson = await regB.json()
-    const cookieB = extractCookie(regB)
-    userBId = regBJson?.data?.user?.id
+    const cookieB = sessionB.cookie
+    userBId = sessionB.id
 
     assert(Boolean(userAId && cookieA && userBId && cookieB), 'Setup two isolated synthetic users')
 
@@ -369,8 +359,13 @@ const run = async () => {
     assert(
       summaryRes.status === 200 &&
         summaryJson.data.chartData.length === 7 &&
-        summaryJson.data.domainBreakdown.length === 1,
-      'GET /api/analytics/summary returns 7-day chartData and real domainBreakdown'
+        summaryJson.data.domainBreakdown.length === 1 &&
+        summaryJson.data.today?.score === 85 &&
+        summaryJson.data.today?.components?.habits?.score === 100 &&
+        summaryJson.data.today?.components?.tasks?.score === 100 &&
+        summaryJson.data.today?.components?.focus?.score === 25 &&
+        summaryJson.data.today?.components?.focus?.targetMinutes === 200,
+      'GET /api/analytics/summary returns 7-day chartData, domainBreakdown, and exact today breakdown matching /api/analytics/score'
     )
 
     // Heatmap for User A (1 active day today: 1 habit, 1 task, 2 focus = 4 actions, 50m focus)

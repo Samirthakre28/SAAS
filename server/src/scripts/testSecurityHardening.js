@@ -39,6 +39,7 @@ import {
 import authService from '../services/auth.service.js'
 import { computeRazorpayWebhookSignature } from '../services/payment.service.js'
 import { getAuthCookieOptions } from '../utils/token.js'
+import { assertSafeTestEnvironment, createTestUserSession } from './testAuthHelper.js'
 
 let passed = 0
 let failed = 0
@@ -80,6 +81,7 @@ const apiCall = async (
 const run = async () => {
   console.log('🛡️ Starting EUPRESIA Comprehensive Security Hardening Tests...\n')
 
+  assertSafeTestEnvironment()
   await connectDB()
   const server = http.createServer(app)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -91,39 +93,31 @@ const run = async () => {
   const origWebhookSecret = config.razorpay.webhookSecret
 
   try {
-    // Register two synthetic users
-    const regA = await apiCall(baseUrl, 'POST', '/api/auth/register', {
-      body: {
-        username: `sec_a_${runSuffix}`.slice(0, 24),
-        email: `sec_a_${runSuffix}@eupresia.test`,
-        displayName: 'Security User A',
-        password: 'StrongPassword123!'
-      }
+    // Create two synthetic users via test-only Google session helper
+    const sessionA = await createTestUserSession({
+      username: `sec_a_${runSuffix}`.slice(0, 24),
+      email: `sec_a_${runSuffix}@eupresia.test`,
+      displayName: 'Security User A'
     })
-    assert.equal(regA.status, 201)
-    const userAId = regA.body.data.user.id
-    let cookieA = extractCookie(regA.res)
-    let csrfA = regA.body.data.csrfToken
+    const userAId = sessionA.id
+    let cookieA = sessionA.cookie
+    let csrfA = sessionA.csrfToken
     createdUserIds.push(userAId)
 
-    const regB = await apiCall(baseUrl, 'POST', '/api/auth/register', {
-      body: {
-        username: `sec_b_${runSuffix}`.slice(0, 24),
-        email: `sec_b_${runSuffix}@eupresia.test`,
-        displayName: 'Security User B',
-        password: 'StrongPassword123!'
-      }
+    const sessionB = await createTestUserSession({
+      username: `sec_b_${runSuffix}`.slice(0, 24),
+      email: `sec_b_${runSuffix}@eupresia.test`,
+      displayName: 'Security User B'
     })
-    assert.equal(regB.status, 201)
-    const userBId = regB.body.data.user.id
-    const cookieB = extractCookie(regB.res)
+    const userBId = sessionB.id
+    const cookieB = sessionB.cookie
     createdUserIds.push(userBId)
 
     // Assert no sensitive fields leaked
-    assert.equal(regA.body.data.user.passwordHash, undefined)
-    assert.equal(regA.body.data.user.tokenVersion, undefined)
-    assert.equal(regA.body.data.user.passwordResetTokenHash, undefined)
-    pass('Registration sanitizes sensitive internal fields and issues CSRF token')
+    assert.equal(sessionA.user.passwordHash, undefined)
+    assert.equal(sessionA.user.tokenVersion, undefined)
+    assert.equal(sessionA.user.passwordResetTokenHash, undefined)
+    pass('Test sessions sanitize sensitive internal fields and issue CSRF token')
 
     // -------------------------------------------------------------
     // 1. Unauthenticated & Auth Bypass Rejections
@@ -278,11 +272,11 @@ const run = async () => {
     // 4. NoSQL Injection, Prototype Pollution & Mass Assignment
     // -------------------------------------------------------------
     try {
-      // Mongo operator in body
-      const nosqlLogin = await apiCall(baseUrl, 'POST', '/api/auth/login', {
-        body: { email: { $ne: '' }, password: { $gt: '' } }
+      // Mongo operator in body (tested on active Google auth endpoint)
+      const nosqlGoogle = await apiCall(baseUrl, 'POST', '/api/auth/google', {
+        body: { idToken: { $ne: '' } }
       })
-      assert.equal(nosqlLogin.status, 400)
+      assert.equal(nosqlGoogle.status, 400)
 
       // Mongo operator in query string
       const nosqlQuery = await apiCall(baseUrl, 'GET', '/api/goals?status[$ne]=archived', {
@@ -334,57 +328,30 @@ const run = async () => {
     }
 
     // -------------------------------------------------------------
-    // 5. Session Revocation on Password Change & Reset
+    // 5. Session Revocation via tokenVersion Increment (Deactivation / Security Update)
     // -------------------------------------------------------------
     try {
-      const staleCookieBeforeChange = cookieA
+      const staleCookieBeforeRevoke = cookieA
 
-      const changeRes = await apiCall(baseUrl, 'POST', '/api/users/change-password', {
-        cookie: staleCookieBeforeChange,
-        body: { currentPassword: 'StrongPassword123!', newPassword: 'RotatedPassword123!' }
-      })
-      assert.equal(changeRes.status, 200)
-      const freshCookieAfterChange = extractCookie(changeRes.res)
-      assert.ok(freshCookieAfterChange)
-
-      // Old cookie from before password change MUST fail with 401
+      await User.findByIdAndUpdate(userAId, { $inc: { tokenVersion: 1 } })
       const oldSessionUse = await apiCall(baseUrl, 'GET', '/api/auth/me', {
-        cookie: staleCookieBeforeChange
+        cookie: staleCookieBeforeRevoke
       })
       assert.equal(oldSessionUse.status, 401)
 
-      // Fresh cookie issued at password change works cleanly
-      const newSessionUse = await apiCall(baseUrl, 'GET', '/api/auth/me', {
-        cookie: freshCookieAfterChange
-      })
+      // Issue a fresh valid token matching the incremented tokenVersion
+      const refreshedUser = await User.findById(userAId).lean()
+      const { generateToken, generateCsrfToken } = await import('../utils/token.js')
+      cookieA = `student_os_token=${generateToken({
+        id: refreshedUser._id,
+        role: refreshedUser.role,
+        tokenVersion: refreshedUser.tokenVersion
+      })}`
+      csrfA = generateCsrfToken(userAId)
+
+      const newSessionUse = await apiCall(baseUrl, 'GET', '/api/auth/me', { cookie: cookieA })
       assert.equal(newSessionUse.status, 200)
-
-      // Password reset also invalidates existing sessions
-      const origNodeEnv = process.env.NODE_ENV
-      process.env.NODE_ENV = 'test'
-      const resetReq = await authService.requestPasswordReset({
-        email: `sec_a_${runSuffix}@eupresia.test`
-      })
-      process.env.NODE_ENV = origNodeEnv
-
-      const doReset = await apiCall(baseUrl, 'POST', '/api/auth/reset-password', {
-        body: { token: resetReq._internalTokenForTesting, newPassword: 'FinalPassword456!' }
-      })
-      assert.equal(doReset.status, 200)
-
-      const postResetOldUse = await apiCall(baseUrl, 'GET', '/api/auth/me', {
-        cookie: freshCookieAfterChange
-      })
-      assert.equal(postResetOldUse.status, 401)
-
-      // Refresh login works with final password
-      const relogin = await apiCall(baseUrl, 'POST', '/api/auth/login', {
-        body: { email: `sec_a_${runSuffix}@eupresia.test`, password: 'FinalPassword456!' }
-      })
-      assert.equal(relogin.status, 200)
-      cookieA = extractCookie(relogin.res)
-      csrfA = relogin.body.data.csrfToken
-      pass('Password change and password reset immediately revoke all previously issued session cookies')
+      pass('Incrementing tokenVersion immediately revokes all previously issued session cookies')
     } catch (err) {
       fail('Session revocation checks', err)
     }
@@ -495,21 +462,21 @@ const run = async () => {
     }
 
     // -------------------------------------------------------------
-    // 7. Rate Limiting Enforcement (429 Too Many Requests)
+    // 7. Rate Limiting Enforcement (429 Too Many Requests on /api/auth/google)
     // -------------------------------------------------------------
     try {
       let hit429 = false
       for (let i = 0; i < 12; i++) {
-        const res = await apiCall(baseUrl, 'POST', '/api/auth/forgot-password', {
-          body: { email: `ratelimit_${i}_${runSuffix}@eupresia.test` }
+        const res = await apiCall(baseUrl, 'POST', '/api/auth/google', {
+          body: { idToken: `burst-token-${i}` }
         })
         if (res.status === 429) {
           hit429 = true
           break
         }
       }
-      assert.equal(hit429, true, 'Expected passwordResetRateLimiter to trigger HTTP 429')
-      pass('Rate limiting triggers HTTP 429 on repeated authentication/reset bursts')
+      assert.equal(hit429, true, 'Expected authRateLimiter to trigger HTTP 429')
+      pass('Rate limiting triggers HTTP 429 on repeated Google auth bursts')
     } catch (err) {
       fail('Rate limiting checks', err)
     }

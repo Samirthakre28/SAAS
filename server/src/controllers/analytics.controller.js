@@ -1,8 +1,10 @@
 import analyticsService from '../services/analytics.service.js'
+import { getUserEntitlement } from '../services/subscription.service.js'
 import { isValidDateString } from '../utils/date.js'
 import { AppError } from '../utils/errors.js'
 
 const ALLOWED_RANGES = new Set(['7d', '30d', '90d'])
+const PREMIUM_RANGES = new Set(['30d', '90d'])
 
 export const getScore = async (req, res, next) => {
   try {
@@ -30,6 +32,17 @@ export const getSummary = async (req, res, next) => {
     const range = typeof req.query.range === 'string' ? req.query.range.trim().toLowerCase() : '7d'
     if (!ALLOWED_RANGES.has(range)) {
       throw AppError.badRequest('Query parameter "range" must be one of: 7d, 30d, 90d.')
+    }
+
+    if (PREMIUM_RANGES.has(range)) {
+      const entitlement = await getUserEntitlement(req.user._id)
+      if (!entitlement.isPremium) {
+        throw new AppError(
+          '30-day and 90-day analytics trends require an active EUPRESIA Pass.',
+          403,
+          'PREMIUM_REQUIRED'
+        )
+      }
     }
 
     const data = await analyticsService.getAnalyticsSummary({

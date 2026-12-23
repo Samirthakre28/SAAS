@@ -2,6 +2,7 @@ import { Payment, Subscription, User } from '../models/index.js'
 import { AppError } from '../utils/errors.js'
 
 export const FREE_ACTIVE_HABITS_LIMIT = 5
+export const FREE_ACTIVE_GOALS_LIMIT = 1
 
 export const SUBSCRIPTION_PLANS = {
   free: {
@@ -13,9 +14,9 @@ export const SUBSCRIPTION_PLANS = {
     durationDays: 0,
     durationMonths: 0,
     features: [
-      `Up to ${FREE_ACTIVE_HABITS_LIMIT} active habits`,
-      'Daily Planner & Focus Timer',
-      'Yearly Activity Heatmap & XP Levels'
+      `Up to ${FREE_ACTIVE_HABITS_LIMIT} active habits & ${FREE_ACTIVE_GOALS_LIMIT} active goal`,
+      'Daily Planner, Focus Timer & Friends Leaderboard',
+      '7-Day Analytics, Yearly Heatmap & XP Levels'
     ]
   },
   '1_month': {
@@ -29,8 +30,8 @@ export const SUBSCRIPTION_PLANS = {
     durationMonths: 1,
     features: [
       'Unlimited active habits & goals',
-      'Full Analytics & Deep Insights',
-      'Priority support & all future updates'
+      '30-day & 90-day Analytics trends',
+      'One-time prepaid 30-day access (no auto-debit)'
     ]
   },
   '3_month': {
@@ -45,8 +46,8 @@ export const SUBSCRIPTION_PLANS = {
     savingsBadge: 'Save 16%',
     features: [
       'Unlimited active habits & goals',
-      'Full Analytics & Deep Insights',
-      'Complete semester coverage'
+      '30-day & 90-day Analytics trends',
+      'One-time prepaid 90-day access (no auto-debit)'
     ]
   },
   '6_month': {
@@ -62,8 +63,8 @@ export const SUBSCRIPTION_PLANS = {
     isPopular: true,
     features: [
       'Unlimited active habits & goals',
-      'Full Analytics & Deep Insights',
-      'Best value for multi-semester momentum'
+      '30-day & 90-day Analytics trends',
+      'One-time prepaid 180-day access (no auto-debit)'
     ]
   }
 }
@@ -146,6 +147,7 @@ export const getUserEntitlement = async (userId, now = new Date()) => {
       endsAt: activePaid.endsAt,
       daysRemaining,
       activeHabitsLimit: null,
+      activeGoalsLimit: null,
       features: plan.features,
       subscriptionId: activePaid._id.toString()
     }
@@ -176,6 +178,7 @@ export const getUserEntitlement = async (userId, now = new Date()) => {
     endsAt: null,
     daysRemaining: 0,
     activeHabitsLimit: FREE_ACTIVE_HABITS_LIMIT,
+    activeGoalsLimit: FREE_ACTIVE_GOALS_LIMIT,
     features: freePlan.features,
     subscriptionId: null
   }
@@ -292,6 +295,7 @@ export const getSubscriptionHistory = async (userId) => {
 
 export default {
   FREE_ACTIVE_HABITS_LIMIT,
+  FREE_ACTIVE_GOALS_LIMIT,
   SUBSCRIPTION_PLANS,
   PAID_PLAN_CODES,
   getAvailablePlans,

@@ -9,6 +9,7 @@
 import mongoose from 'mongoose'
 import { connectDB, disconnectDB } from '../config/db.js'
 import { Habit, HabitLog, XpLedger } from '../models/index.js'
+import { assertSafeTestEnvironment } from './testAuthHelper.js'
 
 let total = 0
 let passed = 0
@@ -189,6 +190,7 @@ const run = async () => {
   // GROUP 3: LIVE MONGODB INDEX & HOOK VERIFICATION
   // -------------------------------------------------------------
   console.log('\n--- Group 3: Live MongoDB Constraints & Hooks ---')
+  assertSafeTestEnvironment()
   const conn = await connectDB()
   if (!conn) {
     console.error('MongoDB unavailable for live constraint checks.')

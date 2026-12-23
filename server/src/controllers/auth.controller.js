@@ -24,60 +24,6 @@ export const getCsrfToken = async (req, res, next) => {
 }
 
 /**
- * Handle new user registration.
- * Creates user, generates session token, sets HttpOnly cookie, and returns sanitized profile.
- */
-export const register = async (req, res, next) => {
-  try {
-    const { user, tokenVersion } = await authService.registerUser(req.body)
-
-    // Generate JWT and set HttpOnly session cookie
-    const token = generateToken({ id: user.id, role: user.role, tokenVersion })
-    setAuthCookie(res, token)
-    const csrfToken = generateCsrfToken(user.id)
-    res.setHeader('X-CSRF-Token', csrfToken)
-
-    return res.status(201).json({
-      success: true,
-      message: 'Account registered successfully',
-      data: {
-        user,
-        csrfToken
-      }
-    })
-  } catch (error) {
-    next(error)
-  }
-}
-
-/**
- * Handle user login.
- * Validates credentials, sets HttpOnly session cookie, and returns sanitized profile.
- */
-export const login = async (req, res, next) => {
-  try {
-    const { user, tokenVersion } = await authService.loginUser(req.body)
-
-    // Generate JWT and set HttpOnly session cookie
-    const token = generateToken({ id: user.id, role: user.role, tokenVersion })
-    setAuthCookie(res, token)
-    const csrfToken = generateCsrfToken(user.id)
-    res.setHeader('X-CSRF-Token', csrfToken)
-
-    return res.status(200).json({
-      success: true,
-      message: 'Logged in successfully',
-      data: {
-        user,
-        csrfToken
-      }
-    })
-  } catch (error) {
-    next(error)
-  }
-}
-
-/**
  * Handle user logout.
  * Clears the session cookie using exact matching security parameters.
  */
@@ -102,7 +48,6 @@ export const logout = async (req, res, next) => {
  */
 export const getMe = async (req, res, next) => {
   try {
-    // req.user is verified and attached by requireAuth
     const user = sanitizeUser(req.user)
     const csrfToken = generateCsrfToken(user.id)
     res.setHeader('X-CSRF-Token', csrfToken)
@@ -113,30 +58,6 @@ export const getMe = async (req, res, next) => {
         user,
         csrfToken
       }
-    })
-  } catch (error) {
-    next(error)
-  }
-}
-
-export const forgotPassword = async (req, res, next) => {
-  try {
-    const result = await authService.requestPasswordReset(req.body || {})
-    return res.status(200).json({
-      success: true,
-      message: result.message
-    })
-  } catch (error) {
-    next(error)
-  }
-}
-
-export const resetPassword = async (req, res, next) => {
-  try {
-    await authService.resetPasswordWithToken(req.body || {})
-    return res.status(200).json({
-      success: true,
-      message: 'Your password has been reset. You can now log in with your new password.'
     })
   } catch (error) {
     next(error)
@@ -169,15 +90,71 @@ export const verifyEmail = async (req, res, next) => {
   }
 }
 
-export default {
-  getCsrfToken,
-  register,
-  login,
-  logout,
-  getMe,
-  forgotPassword,
-  resetPassword,
-  requestVerification,
-  verifyEmail
+export const googleAuth = async (req, res, next) => {
+  try {
+    const { user, tokenVersion, isNewUser, needsProfileCompletion } =
+      await authService.authenticateWithGoogle(req.body || {})
+
+    const token = generateToken({ id: user.id, role: user.role, tokenVersion })
+    setAuthCookie(res, token)
+    const csrfToken = generateCsrfToken(user.id)
+    res.setHeader('X-CSRF-Token', csrfToken)
+
+    return res.status(isNewUser ? 201 : 200).json({
+      success: true,
+      message: isNewUser
+        ? 'Account created with Google successfully'
+        : 'Signed in with Google successfully',
+      data: {
+        user,
+        csrfToken,
+        isNewUser,
+        needsProfileCompletion
+      }
+    })
+  } catch (error) {
+    next(error)
+  }
 }
 
+export const completeProfile = async (req, res, next) => {
+  try {
+    const user = await authService.completeUserProfile(req.user._id, req.body || {})
+    return res.status(200).json({
+      success: true,
+      message: 'Profile completed successfully.',
+      data: { user }
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export const linkGoogle = async (req, res, next) => {
+  try {
+    const result = await authService.linkGoogleAccount(req.user._id, req.body || {})
+    return res.status(200).json({
+      success: true,
+      message: result.alreadyLinked
+        ? 'Google account is already linked.'
+        : 'Google account linked safely to your profile.',
+      data: {
+        user: result.user,
+        alreadyLinked: result.alreadyLinked
+      }
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export default {
+  getCsrfToken,
+  logout,
+  getMe,
+  requestVerification,
+  verifyEmail,
+  googleAuth,
+  completeProfile,
+  linkGoogle
+}

@@ -36,7 +36,7 @@ export const PrivacyPolicy = () => {
           <section className="space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed">
             <h2 className="text-base font-bold text-[var(--text-primary)]">1. Data We Collect</h2>
             <p>
-              EUPRESIA collects only the information needed to operate your productivity workspace: account credentials (email, username, display name, and bcrypt-hashed passwords), optional academic details (institution, degree, academic year), timezone, habits, goals, tasks, focus sessions, and gamification records.
+              EUPRESIA collects only the information needed to operate your productivity workspace: Google account identity details (verified email, stable Google account identifier, optional profile photo, username, and display name), optional academic details (institution, degree, academic year), timezone, habits, goals, tasks, focus sessions, and gamification records. EUPRESIA does not collect or store passwords or Google access tokens.
             </p>
           </section>
 

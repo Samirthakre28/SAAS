@@ -47,16 +47,28 @@ const PRESETS = [
   { id: 'custom', label: 'Custom', durationMinutes: 30, type: 'custom', icon: Sliders }
 ]
 
-const BREAK_PRESETS = [
-  { id: 'short_break', label: 'Short Break', durationMinutes: 5, icon: Coffee },
-  { id: 'long_break', label: 'Long Break', durationMinutes: 15, icon: Coffee }
-]
-
 export const FocusMode = () => {
   const { user: authUser, isAuthenticated, isLoading: isAuthLoading } = useAuth()
   const { requireAuthOrPrompt, consumePendingAction } = useGuestAuth()
   const savedPrefs = useMemo(() => readFocusPreferences(authUser?.id), [authUser?.id])
   const defaultFocusMins = Math.max(10, Math.min(120, Number(savedPrefs.focusDurationMinutes) || 25))
+  const breakPresets = useMemo(
+    () => [
+      {
+        id: 'short_break',
+        label: 'Short Break',
+        durationMinutes: Math.max(2, Math.min(30, Number(savedPrefs.shortBreakMinutes) || 5)),
+        icon: Coffee
+      },
+      {
+        id: 'long_break',
+        label: 'Long Break',
+        durationMinutes: Math.max(5, Math.min(60, Number(savedPrefs.longBreakMinutes) || 15)),
+        icon: Coffee
+      }
+    ],
+    [savedPrefs.shortBreakMinutes, savedPrefs.longBreakMinutes]
+  )
   const [selectedPreset, setSelectedPreset] = useState(() =>
     defaultFocusMins === 25
       ? PRESETS[0]
@@ -393,11 +405,18 @@ export const FocusMode = () => {
       setIsCompletionModalOpen(false)
       setActiveSession(null)
       setIsRunning(false)
-      const resetSecs =
-        selectedPreset.id === 'custom'
-          ? customMinutes * 60
-          : selectedPreset.durationMinutes * 60
-      setTimeLeft(resetSecs)
+      if (savedPrefs.autoStartBreaks) {
+        const shortBrk = breakPresets[0]
+        setIsBreakMode(true)
+        setTimeLeft(shortBrk.durationMinutes * 60)
+        setIsRunning(true)
+      } else {
+        const resetSecs =
+          selectedPreset.id === 'custom'
+            ? customMinutes * 60
+            : selectedPreset.durationMinutes * 60
+        setTimeLeft(resetSecs)
+      }
       await hydrateFromServer()
     } catch (err) {
       setModalError(getApiErrorMessage(err, 'Unable to complete focus session.'))
@@ -579,7 +598,7 @@ export const FocusMode = () => {
           )
         })}
 
-        {BREAK_PRESETS.map((brk) => (
+        {breakPresets.map((brk) => (
           <button
             key={brk.id}
             type="button"
@@ -588,7 +607,7 @@ export const FocusMode = () => {
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Coffee className="w-3.5 h-3.5 text-[var(--text-primary)]" />
-            <span>{brk.label}</span>
+            <span>{brk.label} ({brk.durationMinutes}m)</span>
           </button>
         ))}
       </div>

@@ -1,10 +1,11 @@
 import '../config/env.js'
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import http from 'node:http'
 import app from '../app.js'
 import { connectDB, disconnectDB } from '../config/db.js'
 import { Goal, Habit, Payment, Subscription, Task, User } from '../models/index.js'
-import authService from '../services/auth.service.js'
+import { assertSafeTestEnvironment, createTestUserSession } from './testAuthHelper.js'
 
 let passed = 0
 let failed = 0
@@ -40,6 +41,7 @@ const apiCall = async (baseUrl, method, path, { cookie = '', body = undefined } 
 const run = async () => {
   console.log('🧪 Starting EUPRESIA P0 Feature Completion Integration Tests...\n')
 
+  assertSafeTestEnvironment()
   await connectDB()
   const server = http.createServer(app)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -50,29 +52,23 @@ const run = async () => {
   const createdUserIds = []
 
   try {
-    const regA = await apiCall(baseUrl, 'POST', '/api/auth/register', {
-      body: {
-        username: `p0_a_${runSuffix}`.slice(0, 24),
-        email: `p0_a_${runSuffix}@studentos.test`,
-        displayName: 'P0 User A',
-        password: 'StrongPassword123!'
-      }
+    const sessionA = await createTestUserSession({
+      username: `p0_a_${runSuffix}`.slice(0, 24),
+      email: `p0_a_${runSuffix}@studentos.test`,
+      displayName: 'P0 User A',
+      isEmailVerified: false,
+      onboardingCompleted: false
     })
-    assert.equal(regA.status, 201)
-    const userAId = regA.body.data.user.id
-    let cookieA = extractCookie(regA.res)
+    const userAId = sessionA.id
+    let cookieA = sessionA.cookie
 
-    const regB = await apiCall(baseUrl, 'POST', '/api/auth/register', {
-      body: {
-        username: `p0_b_${runSuffix}`.slice(0, 24),
-        email: `p0_b_${runSuffix}@studentos.test`,
-        displayName: 'P0 User B',
-        password: 'StrongPassword123!'
-      }
+    const sessionB = await createTestUserSession({
+      username: `p0_b_${runSuffix}`.slice(0, 24),
+      email: `p0_b_${runSuffix}@studentos.test`,
+      displayName: 'P0 User B'
     })
-    assert.equal(regB.status, 201)
-    const userBId = regB.body.data.user.id
-    const cookieB = extractCookie(regB.res)
+    const userBId = sessionB.id
+    const cookieB = sessionB.cookie
 
     createdUserIds.push(userAId, userBId)
     testPass('Setup two isolated synthetic users')
@@ -101,12 +97,42 @@ const run = async () => {
       assert.equal(createGoal.status, 201)
       const goalId = createGoal.body.data.goal.id
 
+      const linkedHabit = await apiCall(baseUrl, 'POST', '/api/habits', {
+        cookie: cookieA,
+        body: { title: 'DSA Practice Habit', scheduleType: 'daily' }
+      })
+      assert.equal(linkedHabit.status, 201)
+      const habitId = linkedHabit.body.data.habit.id
+
       const linkedTask = await apiCall(baseUrl, 'POST', '/api/tasks', {
         cookie: cookieA,
-        body: { title: 'Solve Binary Search sheet', goalId, priority: 'high' }
+        body: { title: 'Solve Binary Search sheet', goalId, habitId, priority: 'high' }
       })
       assert.equal(linkedTask.status, 201)
       const taskId = linkedTask.body.data.task.id
+      assert.equal(linkedTask.body.data.task.goalId, goalId)
+      assert.equal(linkedTask.body.data.task.habitId, habitId)
+
+      // Regression: unlinking goalId preserves habitId and updates goal linkedTasksCount
+      const unlinkRes = await apiCall(baseUrl, 'PATCH', `/api/tasks/${taskId}`, {
+        cookie: cookieA,
+        body: { goalId: null }
+      })
+      assert.equal(unlinkRes.status, 200)
+      assert.equal(unlinkRes.body.data.task.goalId, null)
+      assert.equal(unlinkRes.body.data.task.habitId, habitId)
+
+      const relinkRes = await apiCall(baseUrl, 'PATCH', `/api/tasks/${taskId}`, {
+        cookie: cookieA,
+        body: { goalId }
+      })
+      assert.equal(relinkRes.status, 200)
+      assert.equal(relinkRes.body.data.task.goalId, goalId)
+      assert.equal(relinkRes.body.data.task.habitId, habitId)
+
+      const goalAfterRelink = await apiCall(baseUrl, 'GET', `/api/goals/${goalId}`, { cookie: cookieA })
+      assert.equal(goalAfterRelink.status, 200)
+      assert.equal(goalAfterRelink.body.data.goal.linkedTasksCount, 1)
 
       const crossUser = await apiCall(baseUrl, 'GET', `/api/goals/${goalId}`, { cookie: cookieB })
       assert.equal(crossUser.status, 404)
@@ -129,58 +155,25 @@ const run = async () => {
       testFail('Goals CRUD', err)
     }
 
-    // 2. Password Reset (No Enumeration + Hashed Single-Use Token)
+    // 2. Legacy Password Auth Routes Strictly Removed (Google-Only)
     try {
-      const unknownRes = await apiCall(baseUrl, 'POST', '/api/auth/forgot-password', {
-        body: { email: `nonexistent_${runSuffix}@studentos.test` }
-      })
-      const knownRes = await apiCall(baseUrl, 'POST', '/api/auth/forgot-password', {
-        body: { email: `p0_a_${runSuffix}@studentos.test` }
-      })
-      assert.equal(unknownRes.status, 200)
-      assert.equal(knownRes.status, 200)
-      assert.equal(unknownRes.body.message, knownRes.body.message)
-
-      const origNodeEnv = process.env.NODE_ENV
-      process.env.NODE_ENV = 'test'
-      const resetReq = await authService.requestPasswordReset({
-        email: `p0_a_${runSuffix}@studentos.test`
-      })
-      process.env.NODE_ENV = origNodeEnv
-      const rawResetToken = resetReq._internalTokenForTesting
-      assert.ok(rawResetToken && rawResetToken.length >= 32)
-
-      const dbUser = await User.findById(userAId).select('+passwordResetTokenHash').lean()
-      assert.ok(dbUser.passwordResetTokenHash && dbUser.passwordResetTokenHash !== rawResetToken)
-
-      const doReset = await apiCall(baseUrl, 'POST', '/api/auth/reset-password', {
-        body: { token: rawResetToken, newPassword: 'NewStrongPassword456!' }
-      })
-      assert.equal(doReset.status, 200)
-
-      const reuseReset = await apiCall(baseUrl, 'POST', '/api/auth/reset-password', {
-        body: { token: rawResetToken, newPassword: 'AnotherPassword789!' }
-      })
-      assert.equal(reuseReset.status, 400)
-
-      const loginNew = await apiCall(baseUrl, 'POST', '/api/auth/login', {
-        body: { email: `p0_a_${runSuffix}@studentos.test`, password: 'NewStrongPassword456!' }
-      })
-      assert.equal(loginNew.status, 200)
-      cookieA = extractCookie(loginNew.res)
-      testPass('Password reset prevents email enumeration, hashes token, enforces single-use, and updates login')
+      for (const p of ['/api/auth/register', '/api/auth/login', '/api/auth/forgot-password', '/api/auth/reset-password']) {
+        const res = await apiCall(baseUrl, 'POST', p, { body: {} })
+        assert.equal(res.status, 404, `${p} must return 404`)
+      }
+      testPass('Removed password endpoints all return 404 under Google-only authentication')
     } catch (err) {
-      testFail('Password Reset', err)
+      testFail('Removed password endpoints check', err)
     }
 
-    // 3. Email Verification
+    // 3. Email Verification (hashed single-use token)
     try {
-      const origNodeEnv = process.env.NODE_ENV
-      process.env.NODE_ENV = 'test'
-      const reqVer = await authService.requestEmailVerification(userAId)
-      process.env.NODE_ENV = origNodeEnv
-      const rawVerifyToken = reqVer._internalTokenForTesting
-      assert.ok(rawVerifyToken)
+      const rawVerifyToken = crypto.randomBytes(32).toString('hex')
+      const tokenHash = crypto.createHash('sha256').update(rawVerifyToken).digest('hex')
+      await User.findByIdAndUpdate(userAId, {
+        emailVerificationTokenHash: tokenHash,
+        emailVerificationExpiresAt: new Date(Date.now() + 60 * 60 * 1000)
+      })
 
       const verifyRes = await apiCall(baseUrl, 'POST', '/api/auth/verify-email', {
         body: { token: rawVerifyToken }

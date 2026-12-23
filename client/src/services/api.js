@@ -115,12 +115,11 @@ api.interceptors.response.use(
 )
 
 export const authApi = {
-  register: (payload) => api.post('/auth/register', payload),
-  login: (payload) => api.post('/auth/login', payload),
+  googleAuth: (idToken) => api.post('/auth/google', { idToken }),
+  completeProfile: (payload) => api.post('/auth/complete-profile', payload),
+  linkGoogle: (idToken) => api.post('/auth/google/link', { idToken }),
   logout: () => api.post('/auth/logout'),
   getMe: () => api.get('/auth/me'),
-  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
-  resetPassword: (payload) => api.post('/auth/reset-password', payload),
   requestVerification: () => api.post('/auth/request-verification'),
   verifyEmail: (token) => api.post('/auth/verify-email', { token })
 }
@@ -216,9 +215,9 @@ export const paymentsApi = {
 
 export const usersApi = {
   getProfile: () => api.get('/users/profile'),
+  exportData: () => api.get('/users/export'),
   updateProfile: (payload) => api.patch('/users/profile', payload),
-  changePassword: (payload) => api.post('/users/change-password', payload),
-  deactivateAccount: (password) => api.post('/users/deactivate', { password }),
+  deactivateAccount: () => api.post('/users/deactivate'),
   deleteAccount: (payload) => api.post('/users/delete-account', payload)
 }
 

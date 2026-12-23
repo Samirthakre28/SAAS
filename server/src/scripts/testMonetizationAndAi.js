@@ -4,12 +4,13 @@ import http from 'node:http'
 import app from '../app.js'
 import { config } from '../config/env.js'
 import { connectDB, disconnectDB } from '../config/db.js'
-import { Habit, Payment, Subscription, User } from '../models/index.js'
+import { Goal, Habit, Payment, Subscription, User } from '../models/index.js'
 import {
   computeRazorpayPaymentSignature,
   computeRazorpayWebhookSignature
 } from '../services/payment.service.js'
 import { getUserEntitlement } from '../services/subscription.service.js'
+import { assertSafeTestEnvironment, createTestUserSession } from './testAuthHelper.js'
 
 let passed = 0
 let failed = 0
@@ -42,20 +43,18 @@ const apiCall = async (baseUrl, method, path, { cookie = '', body = undefined, h
   return { status: res.status, body: json, res }
 }
 
-const registerUser = async (baseUrl, { username, email, displayName }) => {
-  const reg = await apiCall(baseUrl, 'POST', '/api/auth/register', {
-    body: { username, email, displayName, password: 'StrongPassword123!' }
-  })
-  assert.equal(reg.status, 201, `Register failed: ${JSON.stringify(reg.body)}`)
+const registerUser = async (_baseUrl, { username, email, displayName }) => {
+  const session = await createTestUserSession({ username, email, displayName })
   return {
-    userId: reg.body.data.user.id,
-    cookie: extractCookie(reg.res)
+    userId: session.id,
+    cookie: session.cookie
   }
 }
 
 const run = async () => {
   console.log('🧪 Starting Milestone 5 Monetization Integration Tests...\n')
 
+  assertSafeTestEnvironment()
   await connectDB()
   const server = http.createServer(app)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -334,6 +333,53 @@ const run = async () => {
         assert.equal(h.status, 201)
       }
       testPass('Expired pass reverts to free; 5-habit free limit enforced on backend; premium bypasses limit')
+
+      // Free User B: max 1 active goal (403 on 2nd active goal); Premium User A unlimited goals
+      const goal1Free = await apiCall(baseUrl, 'POST', '/api/goals', {
+        cookie: userB.cookie,
+        body: { title: 'Free Active Goal 1', durationDays: 30, targetMetric: 10 }
+      })
+      assert.equal(goal1Free.status, 201)
+
+      const goal2Free = await apiCall(baseUrl, 'POST', '/api/goals', {
+        cookie: userB.cookie,
+        body: { title: 'Blocked Free Active Goal 2', durationDays: 90, targetMetric: 20 }
+      })
+      assert.equal(goal2Free.status, 403)
+
+      const goal1Prem = await apiCall(baseUrl, 'POST', '/api/goals', {
+        cookie: userA.cookie,
+        body: { title: 'Premium Goal 1', durationDays: 30, targetMetric: 10 }
+      })
+      const goal2Prem = await apiCall(baseUrl, 'POST', '/api/goals', {
+        cookie: userA.cookie,
+        body: { title: 'Premium Goal 2', durationDays: 180, targetMetric: 30 }
+      })
+      assert.equal(goal1Prem.status, 201)
+      assert.equal(goal2Prem.status, 201)
+
+      // Free User B: 7d analytics allowed (200), 30d & 90d blocked (403); Premium User A allowed (200)
+      assert.equal(
+        (await apiCall(baseUrl, 'GET', '/api/analytics/summary?range=7d', { cookie: userB.cookie })).status,
+        200
+      )
+      assert.equal(
+        (await apiCall(baseUrl, 'GET', '/api/analytics/summary?range=30d', { cookie: userB.cookie })).status,
+        403
+      )
+      assert.equal(
+        (await apiCall(baseUrl, 'GET', '/api/analytics/summary?range=90d', { cookie: userB.cookie })).status,
+        403
+      )
+      assert.equal(
+        (await apiCall(baseUrl, 'GET', '/api/analytics/summary?range=30d', { cookie: userA.cookie })).status,
+        200
+      )
+      assert.equal(
+        (await apiCall(baseUrl, 'GET', '/api/analytics/summary?range=90d', { cookie: userA.cookie })).status,
+        200
+      )
+      testPass('Backend enforces 1-active-goal limit and 30d/90d analytics gating for free tier vs premium pass')
     } catch (err) {
       testFail('Group 4 Entitlements', err)
     }
@@ -346,6 +392,7 @@ const run = async () => {
       await Promise.all([
         Payment.deleteMany({ userId: { $in: createdUserIds } }),
         Subscription.deleteMany({ userId: { $in: createdUserIds } }),
+        Goal.deleteMany({ userId: { $in: createdUserIds } }),
         Habit.deleteMany({ userId: { $in: createdUserIds } }),
         User.deleteMany({ _id: { $in: createdUserIds } })
       ])

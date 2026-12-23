@@ -1,8 +1,7 @@
 import crypto from 'node:crypto'
-import { config } from '../config/env.js'
 import { User } from '../models/index.js'
 import { AppError } from '../utils/errors.js'
-import { comparePassword, hashPassword, validatePassword } from '../utils/password.js'
+import { verifyGoogleIdToken } from '../utils/googleAuth.js'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const usernameRegex = /^[a-z0-9_]{3,24}$/
@@ -19,7 +18,13 @@ export const sanitizeUser = (user) => {
   const userObj = typeof user.toObject === 'function' ? user.toObject() : { ...user }
 
   delete userObj.passwordHash
+  delete userObj.passwordResetTokenHash
+  delete userObj.passwordResetExpiresAt
+  delete userObj.emailVerificationTokenHash
+  delete userObj.emailVerificationExpiresAt
   delete userObj.__v
+
+  const profileCompleted = Boolean(userObj.profileCompleted ?? userObj.onboardingCompleted)
 
   return {
     id: userObj._id ? userObj._id.toString() : userObj.id,
@@ -43,181 +48,16 @@ export const sanitizeUser = (user) => {
       notificationsEnabled: true
     },
     subscriptionStatus: userObj.subscriptionStatus || 'free',
+    provider: userObj.provider || 'local',
+    providerEmail: userObj.providerEmail || null,
+    isGoogleLinked: Boolean(userObj.providerSubject),
     isEmailVerified: Boolean(userObj.isEmailVerified),
+    profileCompleted,
     onboardingCompleted: Boolean(userObj.onboardingCompleted),
     lastLoginAt: userObj.lastLoginAt || null,
     createdAt: userObj.createdAt,
     updatedAt: userObj.updatedAt
   }
-}
-
-/**
- * Validates registration input data.
- *
- * @param {object} input
- * @returns {{ isValid: boolean, error?: string }}
- */
-export const validateRegistrationInput = ({ displayName, username, email, password }) => {
-  if (!displayName || typeof displayName !== 'string' || displayName.trim().length < 2) {
-    return { isValid: false, error: 'Full name / display name must be at least 2 characters long' }
-  }
-  if (displayName.trim().length > 50) {
-    return { isValid: false, error: 'Display name cannot exceed 50 characters' }
-  }
-
-  if (!username || typeof username !== 'string') {
-    return { isValid: false, error: 'Student username is required' }
-  }
-  const normalizedUsername = username.trim().toLowerCase()
-  if (!usernameRegex.test(normalizedUsername)) {
-    return {
-      isValid: false,
-      error: 'Username must be 3–24 characters and contain only lowercase letters, numbers, and underscores'
-    }
-  }
-
-  if (!email || typeof email !== 'string') {
-    return { isValid: false, error: 'Email address is required' }
-  }
-  const normalizedEmail = email.trim().toLowerCase()
-  if (!emailRegex.test(normalizedEmail)) {
-    return { isValid: false, error: 'Please provide a valid email address' }
-  }
-
-  const { isValid: isPasswordValid, error: passwordError } = validatePassword(password)
-  if (!isPasswordValid) {
-    return { isValid: false, error: passwordError }
-  }
-
-  return { isValid: true }
-}
-
-/**
- * Registers a new student account.
- * Enforces server-controlled role ('student') and subscription ('free').
- * Handles concurrent duplicate registration attempts via MongoDB 11000 error catching.
- *
- * @param {object} input
- * @returns {Promise<{ user: object }>}
- */
-export const registerUser = async (input) => {
-  const { displayName, username, email, password, institution, degree, academicYear } = input || {}
-
-  // 1. Input validation
-  const validation = validateRegistrationInput({ displayName, username, email, password })
-  if (!validation.isValid) {
-    throw AppError.badRequest(validation.error)
-  }
-
-  const normalizedEmail = email.trim().toLowerCase()
-  const normalizedUsername = username.trim().toLowerCase()
-  const trimmedDisplayName = displayName.trim()
-
-  // 2. Proactive check for existing email or username
-  const existingUser = await User.findOne({
-    $or: [{ email: normalizedEmail }, { username: normalizedUsername }]
-  })
-
-  if (existingUser) {
-    if (existingUser.email === normalizedEmail) {
-      throw AppError.conflict('An account with this email address already exists.')
-    }
-    if (existingUser.username === normalizedUsername) {
-      throw AppError.conflict('This username is already taken. Please choose another.')
-    }
-  }
-
-  // 3. Hash password before persisting
-  const passwordHash = await hashPassword(password)
-
-  // 4. Construct user document with strictly server-enforced security fields
-  try {
-    const newUser = await User.create({
-      username: normalizedUsername,
-      email: normalizedEmail,
-      displayName: trimmedDisplayName,
-      name: trimmedDisplayName,
-      passwordHash,
-      role: 'student', // Never trust client-supplied role
-      subscriptionStatus: 'free', // Never trust client-supplied subscription
-      isActive: true,
-      isEmailVerified: false,
-      institution: typeof institution === 'string' ? institution.trim().slice(0, 100) : '',
-      degree: typeof degree === 'string' ? degree.trim().slice(0, 100) : '',
-      academicYear: typeof academicYear === 'string' ? academicYear.trim().slice(0, 50) : '',
-      preferences: {
-        focusAreas: ['academics'],
-        theme: 'dark',
-        weekStartsOn: 'monday',
-        leaderboardOptIn: true,
-        notificationsEnabled: true
-      }
-    })
-
-    return { user: sanitizeUser(newUser), tokenVersion: newUser.tokenVersion ?? 0 }
-  } catch (error) {
-    // 5. Handle potential concurrent race condition where duplicate was inserted between check & create
-    if (error.code === 11000) {
-      const keyPattern = error.keyPattern || {}
-      if (keyPattern.email) {
-        throw AppError.conflict('An account with this email address already exists.')
-      }
-      if (keyPattern.username) {
-        throw AppError.conflict('This username is already taken. Please choose another.')
-      }
-      throw AppError.conflict('Duplicate account credentials detected.')
-    }
-    throw error
-  }
-}
-
-/**
- * Authenticates user credentials with email and password.
- * Uses generic invalid-credentials response to avoid account enumeration.
- * Never returns or leaks passwordHash.
- *
- * @param {object} input
- * @returns {Promise<{ user: object }>}
- */
-export const loginUser = async ({ email, password }) => {
-  // 1. Input validation
-  if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
-    throw AppError.badRequest('Email and password are required.')
-  }
-
-  const normalizedEmail = email.trim().toLowerCase()
-  if (!emailRegex.test(normalizedEmail)) {
-    throw AppError.unauthorized('Invalid email or password.')
-  }
-
-  const { isValid: isPasswordValid } = validatePassword(password)
-  if (!isPasswordValid) {
-    // Return standard unauthorized error rather than revealing password requirements
-    throw AppError.unauthorized('Invalid email or password.')
-  }
-
-  // 2. Query user by normalized email including hidden passwordHash
-  const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash')
-  if (!user) {
-    // Generic message to avoid email enumeration
-    throw AppError.unauthorized('Invalid email or password.')
-  }
-
-  if (!user.isActive) {
-    throw AppError.unauthorized('This account has been deactivated. Please contact support.')
-  }
-
-  // 3. Securely compare password hash using bcrypt
-  const isMatch = await comparePassword(password, user.passwordHash)
-  if (!isMatch) {
-    throw AppError.unauthorized('Invalid email or password.')
-  }
-
-  // 4. Update last login timestamp asynchronously
-  user.lastLoginAt = new Date()
-  await user.save({ validateBeforeSave: false })
-
-  return { user: sanitizeUser(user), tokenVersion: user.tokenVersion ?? 0 }
 }
 
 /**
@@ -247,81 +87,6 @@ const hashOneTimeToken = (rawToken) => {
   return crypto.createHash('sha256').update(String(rawToken)).digest('hex')
 }
 
-/**
- * Generates a single-use expiring password reset token hash without exposing
- * whether the email address exists. Never stores or logs raw tokens.
- */
-export const requestPasswordReset = async ({ email } = {}) => {
-  const genericResponse = {
-    accepted: true,
-    message: 'If an account with that email exists, password reset instructions have been prepared.'
-  }
-
-  if (!email || typeof email !== 'string') {
-    return genericResponse
-  }
-
-  const normalizedEmail = email.trim().toLowerCase()
-  if (!emailRegex.test(normalizedEmail)) {
-    return genericResponse
-  }
-
-  const user = await User.findOne({ email: normalizedEmail, isActive: true }).select(
-    '+passwordResetTokenHash +passwordResetExpiresAt'
-  )
-  if (!user) {
-    return genericResponse
-  }
-
-  const rawToken = crypto.randomBytes(32).toString('hex')
-  user.passwordResetTokenHash = hashOneTimeToken(rawToken)
-  user.passwordResetExpiresAt = new Date(Date.now() + 30 * 60 * 1000) // 30 minutes
-  await user.save({ validateBeforeSave: false })
-
-  return {
-    ...genericResponse,
-    _internalTokenForTesting:
-      process.env.NODE_ENV === 'test' && config.env !== 'production' ? rawToken : undefined
-  }
-}
-
-/**
- * Resets a user's password using a valid single-use reset token.
- */
-export const resetPasswordWithToken = async ({ token, newPassword } = {}) => {
-  if (!token || typeof token !== 'string' || !token.trim()) {
-    throw AppError.badRequest('Reset token is required.')
-  }
-
-  const strength = validatePassword(newPassword)
-  if (!strength.isValid) {
-    throw AppError.badRequest(strength.error || 'Invalid password.')
-  }
-
-  const tokenHash = hashOneTimeToken(token.trim())
-  const user = await User.findOne({
-    passwordResetTokenHash: tokenHash,
-    passwordResetExpiresAt: { $gt: new Date() },
-    isActive: true
-  }).select('+passwordHash +passwordResetTokenHash +passwordResetExpiresAt')
-
-  if (!user) {
-    throw AppError.badRequest('Password reset link is invalid or has expired.')
-  }
-
-  user.passwordHash = await hashPassword(newPassword)
-  user.passwordResetTokenHash = null
-  user.passwordResetExpiresAt = null
-  user.tokenVersion = (user.tokenVersion ?? 0) + 1
-  user.passwordChangedAt = new Date()
-  await user.save()
-
-  return { reset: true }
-}
-
-/**
- * Generates a single-use expiring email verification token hash for the authenticated user.
- */
 export const requestEmailVerification = async (userId) => {
   const user = await User.findById(userId).select(
     '+emailVerificationTokenHash +emailVerificationExpiresAt'
@@ -329,32 +94,26 @@ export const requestEmailVerification = async (userId) => {
   if (!user || !user.isActive) {
     throw AppError.notFound('User account not found.')
   }
+
   if (user.isEmailVerified) {
-    return {
-      alreadyVerified: true,
-      message: 'Your email address is already verified.'
-    }
+    return { alreadyVerified: true, message: 'Your email address is already verified.' }
   }
 
   const rawToken = crypto.randomBytes(32).toString('hex')
   user.emailVerificationTokenHash = hashOneTimeToken(rawToken)
-  user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
+  user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
   await user.save({ validateBeforeSave: false })
 
   return {
     alreadyVerified: false,
-    message: 'Verification instructions have been prepared for your account email.',
-    _internalTokenForTesting:
-      process.env.NODE_ENV === 'test' && config.env !== 'production' ? rawToken : undefined
+    message:
+      'Verification token issued. Connect an email provider in production to deliver the verification link.'
   }
 }
 
-/**
- * Verifies a user's email address using a valid single-use token.
- */
 export const verifyEmailWithToken = async ({ token } = {}) => {
-  if (!token || typeof token !== 'string' || !token.trim()) {
-    throw AppError.badRequest('Verification token is required.')
+  if (!token || typeof token !== 'string' || token.trim().length < 20) {
+    throw AppError.badRequest('Invalid or expired verification token.')
   }
 
   const tokenHash = hashOneTimeToken(token.trim())
@@ -365,7 +124,7 @@ export const verifyEmailWithToken = async ({ token } = {}) => {
   }).select('+emailVerificationTokenHash +emailVerificationExpiresAt')
 
   if (!user) {
-    throw AppError.badRequest('Verification link is invalid or has expired.')
+    throw AppError.badRequest('Invalid or expired verification token.')
   }
 
   user.isEmailVerified = true
@@ -373,21 +132,296 @@ export const verifyEmailWithToken = async ({ token } = {}) => {
   user.emailVerificationExpiresAt = null
   await user.save({ validateBeforeSave: false })
 
+  return { verified: true, user: sanitizeUser(user) }
+}
+
+const sanitizeUsernameBase = (email, name) => {
+  const source = (name || email.split('@')[0] || 'student')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/_{2,}/g, '_')
+
+  if (source.length >= 3) return source.slice(0, 18)
+  return `student_${source || 'user'}`.slice(0, 18)
+}
+
+const buildUniqueGoogleUsername = async (email, name) => {
+  const base = sanitizeUsernameBase(email, name)
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const suffix =
+      attempt === 0 ? '' : `_${crypto.randomBytes(2).toString('hex')}`
+    const candidate = `${base.slice(0, 24 - suffix.length)}${suffix}`
+    if (!usernameRegex.test(candidate)) continue
+    const existing = await User.findOne({ username: candidate }).select('_id').lean()
+    if (!existing) return candidate
+  }
+  return `u_${crypto.randomBytes(5).toString('hex')}`.slice(0, 24)
+}
+
+const buildGoogleDisplayName = (rawName, fallbackUsername) => {
+  const trimmed = typeof rawName === 'string' ? rawName.trim() : ''
+  if (trimmed.length >= 2) return trimmed.slice(0, 50)
+  if (fallbackUsername && fallbackUsername.length >= 2) return fallbackUsername.slice(0, 50)
+  return 'Student'
+}
+
+/**
+ * Authenticates or registers a user via a verified Google ID token.
+ * Never automatically merges with an existing unlinked account based solely on email.
+ */
+export const authenticateWithGoogle = async ({ idToken } = {}) => {
+  const googleIdentity = await verifyGoogleIdToken(idToken)
+  const { sub, email, name, picture } = googleIdentity
+
+  if (!email || !emailRegex.test(email)) {
+    throw AppError.unauthorized('Google account did not provide a valid email.', 'INVALID_GOOGLE_EMAIL')
+  }
+
+  // 1. Existing user already linked to this Google subject
+  const existingGoogleUser = await User.findOne({ providerSubject: sub })
+  if (existingGoogleUser) {
+    if (!existingGoogleUser.isActive) {
+      throw AppError.forbidden(
+        'This account has been deactivated. Please contact support.',
+        'ACCOUNT_DEACTIVATED'
+      )
+    }
+
+    if (existingGoogleUser.providerEmail !== email) {
+      existingGoogleUser.providerEmail = email
+    }
+    if (!existingGoogleUser.isEmailVerified) {
+      existingGoogleUser.isEmailVerified = true
+    }
+    if (!existingGoogleUser.avatarUrl && picture) {
+      existingGoogleUser.avatarUrl = picture
+      existingGoogleUser.avatar = picture
+    }
+    // Preserve completed status for returning legacy/onboarded accounts
+    if (!existingGoogleUser.profileCompleted && existingGoogleUser.onboardingCompleted) {
+      existingGoogleUser.profileCompleted = true
+    }
+    existingGoogleUser.lastLoginAt = new Date()
+    await existingGoogleUser.save({ validateBeforeSave: false })
+
+    const sanitized = sanitizeUser(existingGoogleUser)
+    return {
+      user: sanitized,
+      tokenVersion: existingGoogleUser.tokenVersion ?? 0,
+      isNewUser: false,
+      needsProfileCompletion: !sanitized.profileCompleted
+    }
+  }
+
+  // 2. Never automatically merge into an existing unlinked account purely on matching email
+  const existingEmailUser = await User.findOne({ email }).select('_id provider').lean()
+  if (existingEmailUser) {
+    throw AppError.conflict(
+      'An existing account uses this email address. For your security, automatic merging is disabled — please link your Google account through support or your existing verified session.',
+      'ACCOUNT_EXISTS_LINK_REQUIRED'
+    )
+  }
+
+  // 3. Create new student account backed solely by Google identity (profileCompleted: false)
+  const username = await buildUniqueGoogleUsername(email, name)
+  const displayName = buildGoogleDisplayName(name, username)
+
+  try {
+    const newUser = await User.create({
+      username,
+      email,
+      displayName,
+      name: displayName,
+      avatarUrl: picture,
+      avatar: picture,
+      provider: 'google',
+      providerSubject: sub,
+      providerEmail: email,
+      passwordHash: null,
+      role: 'student',
+      subscriptionStatus: 'free',
+      isActive: true,
+      isEmailVerified: true,
+      profileCompleted: false,
+      onboardingCompleted: false,
+      lastLoginAt: new Date(),
+      preferences: {
+        focusAreas: ['academics'],
+        theme: 'dark',
+        weekStartsOn: 'monday',
+        leaderboardOptIn: true,
+        notificationsEnabled: true
+      }
+    })
+
+    const sanitized = sanitizeUser(newUser)
+    return {
+      user: sanitized,
+      tokenVersion: newUser.tokenVersion ?? 0,
+      isNewUser: true,
+      needsProfileCompletion: true
+    }
+  } catch (error) {
+    if (error.code === 11000) {
+      const keyPattern = error.keyPattern || {}
+      if (keyPattern.providerSubject) {
+        throw AppError.conflict(
+          'This Google account is already linked to another EUPRESIA account.',
+          'DUPLICATE_PROVIDER_IDENTITY'
+        )
+      }
+      if (keyPattern.email) {
+        throw AppError.conflict(
+          'An existing account uses this email address. For your security, automatic merging is disabled.',
+          'ACCOUNT_EXISTS_LINK_REQUIRED'
+        )
+      }
+    }
+    throw error
+  }
+}
+
+/**
+ * Completes the initial profile for a newly authenticated Google user.
+ * Enforces strict backend validation and unique username protection.
+ */
+export const completeUserProfile = async (userId, { displayName, username } = {}) => {
+  const user = await User.findById(userId)
+  if (!user || !user.isActive) {
+    throw AppError.notFound('User account not found.', 'USER_NOT_FOUND')
+  }
+
+  const cleanName = typeof displayName === 'string' ? displayName.trim() : ''
+  if (cleanName.length < 2 || cleanName.length > 50) {
+    throw AppError.badRequest(
+      'Display name must be between 2 and 50 characters.',
+      'INVALID_DISPLAY_NAME'
+    )
+  }
+
+  const cleanUsername = typeof username === 'string' ? username.trim().toLowerCase() : ''
+  if (!usernameRegex.test(cleanUsername)) {
+    throw AppError.badRequest(
+      'Username must be 3–24 characters and contain only lowercase letters, numbers, and underscores.',
+      'INVALID_USERNAME'
+    )
+  }
+
+  if (cleanUsername !== user.username) {
+    const existing = await User.findOne({ username: cleanUsername, _id: { $ne: user._id } })
+      .select('_id')
+      .lean()
+    if (existing) {
+      throw AppError.conflict('This username is already taken. Please choose another.', 'USERNAME_TAKEN')
+    }
+  }
+
+  user.displayName = cleanName
+  user.name = cleanName
+  user.username = cleanUsername
+  user.profileCompleted = true
+
+  try {
+    await user.save()
+  } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.username) {
+      throw AppError.conflict('This username is already taken. Please choose another.', 'USERNAME_TAKEN')
+    }
+    throw error
+  }
+
+  return sanitizeUser(user)
+}
+
+/**
+ * Explicitly links a verified Google account to an already authenticated user account.
+ * Prevents duplicate provider identities and requires matching verified email.
+ */
+export const linkGoogleAccount = async (userId, { idToken } = {}) => {
+  const user = await User.findById(userId)
+  if (!user || !user.isActive) {
+    throw AppError.notFound('User account not found.')
+  }
+
+  const googleIdentity = await verifyGoogleIdToken(idToken)
+  const { sub, email, picture } = googleIdentity
+
+  if (user.providerSubject) {
+    if (user.providerSubject === sub) {
+      return {
+        linked: true,
+        alreadyLinked: true,
+        user: sanitizeUser(user)
+      }
+    }
+    throw AppError.conflict(
+      'Another Google account is already linked to this profile.',
+      'GOOGLE_ALREADY_LINKED'
+    )
+  }
+
+  if (user.email !== email) {
+    throw AppError.conflict(
+      'The verified Google email must match your existing EUPRESIA account email to link safely.',
+      'PROVIDER_EMAIL_MISMATCH'
+    )
+  }
+
+  const [subjectOwner, otherEmailOwner] = await Promise.all([
+    User.findOne({ providerSubject: sub, _id: { $ne: user._id } }).select('_id').lean(),
+    User.findOne({ email, _id: { $ne: user._id } }).select('_id').lean()
+  ])
+
+  if (subjectOwner) {
+    throw AppError.conflict(
+      'This Google account is already linked to another EUPRESIA account.',
+      'DUPLICATE_PROVIDER_IDENTITY'
+    )
+  }
+
+  if (otherEmailOwner) {
+    throw AppError.conflict(
+      'This Google email address belongs to another EUPRESIA account.',
+      'PROVIDER_EMAIL_CONFLICT'
+    )
+  }
+
+  user.providerSubject = sub
+  user.providerEmail = email
+  if (!user.isEmailVerified) {
+    user.isEmailVerified = true
+  }
+  if (!user.avatarUrl && picture) {
+    user.avatarUrl = picture
+    user.avatar = picture
+  }
+
+  try {
+    await user.save()
+  } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.providerSubject) {
+      throw AppError.conflict(
+        'This Google account is already linked to another EUPRESIA account.',
+        'DUPLICATE_PROVIDER_IDENTITY'
+      )
+    }
+    throw error
+  }
+
   return {
-    verified: true,
+    linked: true,
+    alreadyLinked: false,
     user: sanitizeUser(user)
   }
 }
 
 export default {
   sanitizeUser,
-  validateRegistrationInput,
-  registerUser,
-  loginUser,
   getCurrentUser,
-  requestPasswordReset,
-  resetPasswordWithToken,
   requestEmailVerification,
-  verifyEmailWithToken
+  verifyEmailWithToken,
+  authenticateWithGoogle,
+  completeUserProfile,
+  linkGoogleAccount
 }
-

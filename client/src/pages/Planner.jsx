@@ -24,7 +24,7 @@ import { Badge } from '../components/ui/Badge.jsx'
 import { Modal } from '../components/ui/Modal.jsx'
 import { StatCard } from '../components/ui/StatCard.jsx'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
-import { tasksApi, habitsApi, getApiErrorMessage } from '../services/api.js'
+import { tasksApi, habitsApi, goalsApi, getApiErrorMessage } from '../services/api.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { useGuestAuth } from '../hooks/useGuestAuth.js'
 
@@ -116,6 +116,7 @@ export const Planner = () => {
   const { requireAuthOrPrompt, consumePendingAction } = useGuestAuth()
   const [tasks, setTasks] = useState([])
   const [habits, setHabits] = useState([])
+  const [goals, setGoals] = useState([])
   const [stats, setStats] = useState(null)
   const [todayLocalDate, setTodayLocalDate] = useState('')
   const [selectedDate, setSelectedDate] = useState('')
@@ -152,26 +153,30 @@ export const Planner = () => {
     priority: 'medium',
     category: 'study',
     estimatedDurationMinutes: 30,
-    habitId: ''
+    habitId: '',
+    goalId: ''
   })
   const [formErrors, setFormErrors] = useState({})
 
   const fetchPlannerData = useCallback(async () => {
     setPageError('')
     try {
-      const [tasksRes, statsRes, habitsRes] = await Promise.all([
+      const [tasksRes, statsRes, habitsRes, goalsRes] = await Promise.all([
         tasksApi.list(),
         tasksApi.getStats(),
-        habitsApi.list({ status: 'active' })
+        habitsApi.list({ status: 'active' }),
+        goalsApi.list({ status: 'all' }).catch(() => null)
       ])
       const tasksPayload = tasksRes.data?.data || {}
       const statsPayload = statsRes.data?.data || null
       const habitsPayload = habitsRes.data?.data || {}
+      const goalsPayload = goalsRes?.data?.data || {}
 
       const resolvedToday = tasksPayload.todayLocalDate || statsPayload?.todayLocalDate || ''
       setTasks(Array.isArray(tasksPayload.tasks) ? tasksPayload.tasks : [])
       setStats(statsPayload)
       setHabits(Array.isArray(habitsPayload.habits) ? habitsPayload.habits : [])
+      setGoals(Array.isArray(goalsPayload.goals) ? goalsPayload.goals.filter((g) => g.status !== 'archived') : [])
       setTodayLocalDate(resolvedToday)
       setSelectedDate((prev) => prev || resolvedToday)
       setWeekAnchorDate((prev) => prev || resolvedToday)
@@ -189,6 +194,7 @@ export const Planner = () => {
       setTasks([])
       setStats(null)
       setHabits([])
+      setGoals([])
       setTodayLocalDate(localToday)
       setSelectedDate((prev) => prev || localToday)
       setWeekAnchorDate((prev) => prev || localToday)
@@ -201,20 +207,23 @@ export const Planner = () => {
 
     const loadInitial = async () => {
       try {
-        const [tasksRes, statsRes, habitsRes] = await Promise.all([
+        const [tasksRes, statsRes, habitsRes, goalsRes] = await Promise.all([
           tasksApi.list(),
           tasksApi.getStats(),
-          habitsApi.list({ status: 'active' })
+          habitsApi.list({ status: 'active' }),
+          goalsApi.list({ status: 'all' }).catch(() => null)
         ])
         if (!isMounted) return
         const tasksPayload = tasksRes.data?.data || {}
         const statsPayload = statsRes.data?.data || null
         const habitsPayload = habitsRes.data?.data || {}
+        const goalsPayload = goalsRes?.data?.data || {}
 
         const resolvedToday = tasksPayload.todayLocalDate || statsPayload?.todayLocalDate || ''
         setTasks(Array.isArray(tasksPayload.tasks) ? tasksPayload.tasks : [])
         setStats(statsPayload)
         setHabits(Array.isArray(habitsPayload.habits) ? habitsPayload.habits : [])
+        setGoals(Array.isArray(goalsPayload.goals) ? goalsPayload.goals.filter((g) => g.status !== 'archived') : [])
         setTodayLocalDate(resolvedToday)
         setSelectedDate((prev) => prev || resolvedToday)
         setWeekAnchorDate((prev) => prev || resolvedToday)
@@ -250,7 +259,8 @@ export const Planner = () => {
         priority: 'medium',
         category: 'study',
         estimatedDurationMinutes: 30,
-        habitId: ''
+        habitId: '',
+        goalId: ''
       })
       setFormErrors({})
       setIsModalOpen(true)
@@ -273,6 +283,14 @@ export const Planner = () => {
     }
     return map
   }, [habits])
+
+  const goalTitleById = useMemo(() => {
+    const map = new Map()
+    for (const g of goals) {
+      map.set(g.id, g.title)
+    }
+    return map
+  }, [goals])
 
   const weekDays = useMemo(() => {
     return buildWeekDays(weekAnchorDate || todayLocalDate, todayLocalDate)
@@ -402,7 +420,8 @@ export const Planner = () => {
       priority: 'medium',
       category: 'study',
       estimatedDurationMinutes: 30,
-      habitId: ''
+      habitId: '' ,
+      goalId: ''
     })
     setFormErrors({})
     setIsModalOpen(true)
@@ -423,7 +442,8 @@ export const Planner = () => {
       priority: task.priority || 'medium',
       category: task.category || 'study',
       estimatedDurationMinutes: task.estimatedDurationMinutes || 30,
-      habitId: task.habitId || ''
+      habitId: task.habitId || '',
+      goalId: task.goalId || ''
     })
     setFormErrors({})
     setIsModalOpen(true)
@@ -467,7 +487,8 @@ export const Planner = () => {
       priority: formData.priority,
       category: formData.category,
       estimatedDurationMinutes: Number(formData.estimatedDurationMinutes),
-      habitId: formData.habitId ? formData.habitId : null
+      habitId: formData.habitId ? formData.habitId : null,
+      goalId: formData.goalId ? formData.goalId : null
     }
 
     try {
@@ -841,6 +862,7 @@ export const Planner = () => {
             const isMutating = Boolean(mutatingTaskIds[task.id])
             const priorityConfig = getPriorityConfig(task.priority)
             const linkedHabitTitle = task.habitId ? habitTitleById.get(task.habitId) : null
+            const linkedGoalTitle = task.goalId ? goalTitleById.get(task.goalId) : null
 
             return (
               <Card
@@ -932,6 +954,13 @@ export const Planner = () => {
                         <span className="flex items-center gap-1 text-[11px] text-[var(--text-primary)] bg-[var(--bg-cream)] px-2 py-0.5 rounded border border-[var(--border-default)] max-w-xs truncate">
                           <Flame className="w-3 h-3 text-[var(--text-primary)] shrink-0" />
                           <span className="truncate">{linkedHabitTitle}</span>
+                        </span>
+                      )}
+
+                      {linkedGoalTitle && (
+                        <span className="flex items-center gap-1 text-[11px] text-[var(--text-primary)] bg-[var(--bg-secondary)] px-2 py-0.5 rounded border border-[var(--border-default)] max-w-xs truncate">
+                          <Target className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
+                          <span className="truncate">{linkedGoalTitle}</span>
                         </span>
                       )}
                     </div>
@@ -1153,6 +1182,22 @@ export const Planner = () => {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">Link to Goal (Opt)</label>
+            <select
+              value={formData.goalId}
+              onChange={(e) => setFormData({ ...formData, goalId: e.target.value })}
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-default)] cursor-pointer"
+            >
+              <option value="">No goal linked</option>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.title} ({g.durationDays}d)
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="pt-4 border-t border-[var(--border-default)] flex justify-end gap-3">

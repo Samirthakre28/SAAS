@@ -1,44 +1,31 @@
 /**
- * EUPRESIA — Backend Authentication Test Suite
- * 
+ * EUPRESIA — Backend Authentication & Security Utilities Test Suite (Google-Only)
+ *
  * Verifies:
- * 1. Password validation, hashing, and bcrypt verification.
- * 2. Password security boundaries (min 8 chars, max 72 bytes, no re-hashing).
- * 3. JWT generation, signature verification, and claims.
- * 4. Safe behavior on missing JWT secret.
- * 5. Cookie options (HttpOnly, path, maxAge, sameSite, secure flag).
- * 6. Auth middleware: missing token rejection (401).
- * 7. Auth middleware: invalid token rejection (401).
- * 8. Auth middleware: expired token rejection (401).
- * 9. Admin middleware: non-admin rejection (403) and admin pass-through.
- * 10. Registration input validation (bad emails, bad usernames, short passwords).
- * 11. Error handler duplicate-key mapping (11000 -> 409).
- * 12. Response sanitizer (ensuring passwordHash is NEVER exposed).
- * 13. Live database integration probe (reporting status gracefully if MongoDB daemon is offline).
+ * 1. JWT generation, HS256 verification, issuer/audience pinning, expiry rejection.
+ * 2. CSRF token generation, verification, tampering rejection, and guest-to-session binding.
+ * 3. Cookie options (HttpOnly, path, maxAge, sameSite, secure flag) and clearAuthCookie.
+ * 4. Auth middleware: missing, invalid, and expired token rejection (401).
+ * 5. Admin middleware: non-admin rejection (403) and admin pass-through.
+ * 6. Response sanitizer: strips passwordHash, token hashes, __v; exposes Google-only fields.
+ * 7. Error handler duplicate-key mapping (11000 -> 409).
  */
 
-import jwt from 'jsonwebtoken'
-import { config } from '../config/env.js'
 import { errorHandler } from '../middleware/errorHandler.js'
 import { requireAdmin, requireAuth } from '../middleware/auth.middleware.js'
-import { sanitizeUser, validateRegistrationInput } from '../services/auth.service.js'
-import {
-  BCRYPT_SALT_ROUNDS,
-  comparePassword,
-  hashPassword,
-  isBcryptHash,
-  MAX_PASSWORD_BYTES,
-  MIN_PASSWORD_LENGTH,
-  validatePassword
-} from '../utils/password.js'
+import { sanitizeUser } from '../services/auth.service.js'
 import {
   AUTH_COOKIE_NAME,
   clearAuthCookie,
+  generateCsrfToken,
   generateToken,
   getAuthCookieOptions,
   setAuthCookie,
+  verifyCsrfToken,
   verifyToken
 } from '../utils/token.js'
+import jwt from 'jsonwebtoken'
+import { config } from '../config/env.js'
 
 let totalTests = 0
 let passedTests = 0
@@ -56,261 +43,182 @@ const assert = (condition, description) => {
 }
 
 const runTests = async () => {
-  console.log('🧪 Starting EUPRESIA Authentication Test Suite...\n')
+  console.log('🧪 Starting EUPRESIA Google-Only Auth Utilities Test Suite...\n')
 
-  // -------------------------------------------------------------
-  // TEST GROUP 1: PASSWORD UTILITIES & SECURITY
-  // -------------------------------------------------------------
-  console.log('--- Group 1: Password Validation & Hashing ---')
-
-  // 1.1 Minimum length
-  const shortPass = validatePassword('short')
-  assert(!shortPass.isValid && shortPass.error.includes(`${MIN_PASSWORD_LENGTH}`), 'Rejects password shorter than 8 characters')
-
-  // 1.2 Maximum byte length (72 bytes for bcrypt)
-  const hugePassword = 'A'.repeat(73)
-  const hugePass = validatePassword(hugePassword)
-  assert(!hugePass.isValid && hugePass.error.includes(`${MAX_PASSWORD_BYTES}`), 'Rejects password exceeding 72 bytes')
-
-  // 1.3 Valid password
-  const validPass = validatePassword('CorrectHorseBatteryStaple')
-  assert(validPass.isValid && validPass.error === null, 'Accepts valid strong password')
-
-  // 1.4 Hashing generates valid bcrypt format
-  const rawSecret = 'MySecureP@ssw0rd2026'
-  const hash = await hashPassword(rawSecret)
-  assert(isBcryptHash(hash), 'hashPassword produces valid bcrypt hash format')
-  assert(hash !== rawSecret, 'Password hash is not plaintext')
-
-  // 1.5 Accurate comparison
-  const isMatch = await comparePassword(rawSecret, hash)
-  assert(isMatch === true, 'comparePassword validates correct plaintext against hash')
-
-  const isWrongMatch = await comparePassword('WrongPassword', hash)
-  assert(isWrongMatch === false, 'comparePassword rejects incorrect plaintext')
-
-  // 1.6 Preventing double-hashing
-  let doubleHashError = false
-  try {
-    await hashPassword(hash)
-  } catch (err) {
-    doubleHashError = true
-  }
-  assert(doubleHashError, 'hashPassword blocks accidental re-hashing of existing bcrypt hash')
-
-  // -------------------------------------------------------------
-  // TEST GROUP 2: JWT UTILITIES & COOKIE CONFIGURATION
-  // -------------------------------------------------------------
-  console.log('\n--- Group 2: JWT Utilities & Cookie Options ---')
-
-  const testUser = {
-    _id: '507f1f77bcf86cd799439011',
-    role: 'student'
+  if (!config.jwtSecret) {
+    config.jwtSecret = 'ephemeral_unit_test_secret_at_least_32_characters_long'
   }
 
-  // 2.1 Token generation
+  // -------------------------------------------------------------
+  // GROUP 1: JWT UTILITIES & COOKIE OPTIONS
+  // -------------------------------------------------------------
+  console.log('--- Group 1: JWT Utilities & Cookie Options ---')
+
+  const testUser = { _id: '507f1f77bcf86cd799439011', role: 'student', tokenVersion: 2 }
   const token = generateToken(testUser)
   assert(typeof token === 'string' && token.split('.').length === 3, 'generateToken returns valid 3-part JWT')
 
-  // 2.2 Token verification & claim extraction
   const decoded = verifyToken(token)
-  assert(decoded.userId === testUser._id && decoded.role === 'student', 'verifyToken extracts correct userId and role')
+  assert(decoded.userId === testUser._id && decoded.role === 'student', 'verifyToken extracts userId and role')
+  assert(decoded.tv === 2, 'verifyToken preserves tokenVersion claim')
   assert(decoded.aud === 'student-os-client' && decoded.iss === 'student-os-api', 'verifyToken enforces issuer and audience')
 
-  // 2.3 Invalid token rejection
-  let invalidTokenError = false
+  let malformedRejected = false
   try {
-    verifyToken('invalid.token.string')
+    verifyToken('not.a.valid.jwt')
   } catch {
-    invalidTokenError = true
+    malformedRejected = true
   }
-  assert(invalidTokenError, 'verifyToken rejects malformed token')
+  assert(malformedRejected, 'verifyToken rejects malformed token')
 
-  // 2.4 Expired token rejection
-  const expiredToken = jwt.sign(
-    { userId: testUser._id, role: 'student' },
-    config.jwtSecret,
-    { expiresIn: '0s', issuer: 'student-os-api', audience: 'student-os-client' }
-  )
-  let expiredTokenError = false
+  let expiredErrName = ''
   try {
-    verifyToken(expiredToken)
+    const expired = jwt.sign(
+      { userId: testUser._id, role: 'student', tv: 2 },
+      config.jwtSecret,
+      { algorithm: 'HS256', expiresIn: '-10s', issuer: 'student-os-api', audience: 'student-os-client' }
+    )
+    verifyToken(expired)
   } catch (err) {
-    expiredTokenError = err.name === 'TokenExpiredError'
+    expiredErrName = err.name
   }
-  assert(expiredTokenError, 'verifyToken rejects expired token with TokenExpiredError')
+  assert(expiredErrName === 'TokenExpiredError', 'verifyToken rejects expired token with TokenExpiredError')
 
-  // 2.5 Cookie options
   const cookieOpts = getAuthCookieOptions()
   assert(cookieOpts.httpOnly === true, 'Cookie has httpOnly set to true')
   assert(cookieOpts.path === '/', 'Cookie path is strictly root ("/")')
-  assert(cookieOpts.sameSite === 'lax', 'Cookie sameSite is set to "lax"')
   assert(typeof cookieOpts.maxAge === 'number' && cookieOpts.maxAge > 0, 'Cookie maxAge is configured')
 
-  // 2.6 Mock res cookie setting & clearing
+  let setCookieArgs = null
   const mockRes = {
-    cookiesSet: {},
-    cookiesCleared: {},
-    cookie(name, val, opts) {
-      this.cookiesSet[name] = { val, opts }
+    cookie: (name, val, opts) => {
+      setCookieArgs = { name, val, opts }
     },
-    clearCookie(name, opts) {
-      this.cookiesCleared[name] = opts
+    clearCookie: (name, opts) => {
+      setCookieArgs = { name, opts, cleared: true }
     }
   }
-
   setAuthCookie(mockRes, token)
-  assert(mockRes.cookiesSet[AUTH_COOKIE_NAME]?.val === token, 'setAuthCookie sets expected cookie name and token')
-  assert(mockRes.cookiesSet[AUTH_COOKIE_NAME]?.opts.httpOnly === true, 'setAuthCookie options include httpOnly')
+  assert(setCookieArgs?.name === AUTH_COOKIE_NAME && setCookieArgs?.val === token, 'setAuthCookie sets expected cookie name and token')
+  assert(setCookieArgs?.opts?.httpOnly === true, 'setAuthCookie options include httpOnly')
 
   clearAuthCookie(mockRes)
-  assert(mockRes.cookiesCleared[AUTH_COOKIE_NAME]?.path === '/', 'clearAuthCookie clears with identical "/" path')
-  assert(mockRes.cookiesCleared[AUTH_COOKIE_NAME]?.maxAge === 0, 'clearAuthCookie sets maxAge to 0')
+  assert(setCookieArgs?.cleared === true && setCookieArgs?.opts?.path === '/', 'clearAuthCookie clears with identical "/" path')
+  assert(setCookieArgs?.opts?.maxAge === 0, 'clearAuthCookie sets maxAge to 0')
 
   // -------------------------------------------------------------
-  // TEST GROUP 3: AUTHENTICATION & ADMIN MIDDLEWARE
+  // GROUP 2: CSRF TOKEN UTILITIES
+  // -------------------------------------------------------------
+  console.log('\n--- Group 2: CSRF Token Utilities ---')
+
+  const userCsrf = generateCsrfToken(testUser._id)
+  assert(verifyCsrfToken(userCsrf, testUser._id) === true, 'verifyCsrfToken accepts valid token for matching user')
+  assert(verifyCsrfToken(userCsrf, 'other-user-id') === false, 'verifyCsrfToken rejects token bound to another user')
+  assert(verifyCsrfToken(`${userCsrf}x`, testUser._id) === false, 'verifyCsrfToken rejects tampered signature')
+
+  const guestCsrf = generateCsrfToken('guest')
+  assert(verifyCsrfToken(guestCsrf, 'guest') === true, 'verifyCsrfToken accepts guest bootstrap token')
+  assert(verifyCsrfToken(guestCsrf, testUser._id) === true, 'verifyCsrfToken allows guest bootstrap token during auth transition')
+
+  // -------------------------------------------------------------
+  // GROUP 3: MIDDLEWARE LOGIC
   // -------------------------------------------------------------
   console.log('\n--- Group 3: Middleware Logic ---')
 
-  // 3.1 Missing token rejection (401)
-  const reqNoAuth = { cookies: {}, headers: {} }
-  let middlewareErr = null
-  await requireAuth(reqNoAuth, {}, (err) => { middlewareErr = err })
-  assert(middlewareErr && middlewareErr.statusCode === 401, 'requireAuth rejects requests with missing token (401)')
+  let nextErr = null
+  await requireAuth({ cookies: {}, headers: {} }, {}, (err) => {
+    nextErr = err
+  })
+  assert(nextErr?.statusCode === 401, 'requireAuth rejects missing token (401)')
 
-  // 3.2 Invalid token rejection (401)
-  const reqInvalidAuth = { cookies: { [AUTH_COOKIE_NAME]: 'tampered.token.here' }, headers: {} }
-  let invalidMiddlewareErr = null
-  await requireAuth(reqInvalidAuth, {}, (err) => { invalidMiddlewareErr = err })
-  assert(invalidMiddlewareErr && invalidMiddlewareErr.statusCode === 401, 'requireAuth rejects requests with invalid token (401)')
+  nextErr = null
+  await requireAuth({ cookies: { [AUTH_COOKIE_NAME]: 'bad.jwt.token' }, headers: {} }, {}, (err) => {
+    nextErr = err
+  })
+  assert(nextErr?.statusCode === 401, 'requireAuth rejects invalid token (401)')
 
-  // 3.3 Expired token rejection (401)
-  const reqExpiredAuth = { cookies: { [AUTH_COOKIE_NAME]: expiredToken }, headers: {} }
-  let expiredMiddlewareErr = null
-  await requireAuth(reqExpiredAuth, {}, (err) => { expiredMiddlewareErr = err })
-  assert(expiredMiddlewareErr && expiredMiddlewareErr.statusCode === 401, 'requireAuth rejects expired session token (401)')
+  nextErr = null
+  const expiredToken = jwt.sign(
+    { userId: testUser._id, role: 'student', tv: 0 },
+    config.jwtSecret,
+    { algorithm: 'HS256', expiresIn: '-5s', issuer: 'student-os-api', audience: 'student-os-client' }
+  )
+  await requireAuth({ cookies: { [AUTH_COOKIE_NAME]: expiredToken }, headers: {} }, {}, (err) => {
+    nextErr = err
+  })
+  assert(nextErr?.statusCode === 401, 'requireAuth rejects expired token (401)')
 
-  // 3.4 requireAdmin blocks non-admin (403)
-  const reqStudent = { user: { role: 'student' } }
-  let adminErr = null
-  requireAdmin(reqStudent, {}, (err) => { adminErr = err })
-  assert(adminErr && adminErr.statusCode === 403, 'requireAdmin rejects student user with 403 Forbidden')
+  nextErr = null
+  requireAdmin({ user: { role: 'student' } }, {}, (err) => {
+    nextErr = err
+  })
+  assert(nextErr?.statusCode === 403, 'requireAdmin rejects student user with 403 Forbidden')
 
-  // 3.5 requireAdmin permits admin user
-  const reqAdmin = { user: { role: 'admin' } }
-  let adminPassed = false
-  requireAdmin(reqAdmin, {}, (err) => { if (!err) adminPassed = true })
-  assert(adminPassed, 'requireAdmin allows verified admin user to proceed')
+  nextErr = null
+  requireAdmin({ user: { role: 'admin' } }, {}, (err) => {
+    nextErr = err
+  })
+  assert(!nextErr, 'requireAdmin allows verified admin user to proceed')
 
   // -------------------------------------------------------------
-  // TEST GROUP 4: REGISTRATION VALIDATION & SANITIZATION
+  // GROUP 4: SANITIZER & ERROR HANDLER
   // -------------------------------------------------------------
-  console.log('\n--- Group 4: Validation & Response Sanitization ---')
+  console.log('\n--- Group 4: Response Sanitizer & Error Handler ---')
 
-  // 4.1 Validate registration inputs
-  const badEmailVal = validateRegistrationInput({
-    displayName: 'Alex Chen',
-    username: 'alexchen',
-    email: 'not-an-email',
-    password: 'Password123'
+  const sanitized = sanitizeUser({
+    _id: testUser._id,
+    username: 'google_student',
+    email: 'student@example.com',
+    displayName: 'Google Student',
+    provider: 'google',
+    providerSubject: 'sub-12345',
+    providerEmail: 'student@example.com',
+    profileCompleted: true,
+    passwordHash: 'should_never_leak',
+    passwordResetTokenHash: 'should_never_leak',
+    emailVerificationTokenHash: 'should_never_leak',
+    __v: 0
   })
-  assert(!badEmailVal.isValid, 'validateRegistrationInput rejects invalid email format')
-
-  const badUsernameVal = validateRegistrationInput({
-    displayName: 'Alex Chen',
-    username: 'bad username with spaces!',
-    email: 'alex@example.com',
-    password: 'Password123'
-  })
-  assert(!badUsernameVal.isValid, 'validateRegistrationInput rejects invalid username syntax')
-
-  const shortNameVal = validateRegistrationInput({
-    displayName: 'A',
-    username: 'alexchen',
-    email: 'alex@example.com',
-    password: 'Password123'
-  })
-  assert(!shortNameVal.isValid, 'validateRegistrationInput rejects single-character display name')
-
-  const validRegistrationVal = validateRegistrationInput({
-    displayName: 'Alex Chen',
-    username: 'alexchen_ai',
-    email: 'alex@university.edu',
-    password: 'Password123'
-  })
-  assert(validRegistrationVal.isValid, 'validateRegistrationInput accepts valid registration inputs')
-
-  // 4.2 Sanitizer never leaks passwordHash or __v
-  const mockUserDoc = {
-    _id: '507f1f77bcf86cd799439011',
-    username: 'alexchen_ai',
-    displayName: 'Alex Chen',
-    email: 'alex@university.edu',
-    passwordHash: '$2a$10$abcdefghijklmnopqrstuvwxyz1234567890',
-    __v: 0,
-    role: 'student',
-    subscriptionStatus: 'free',
-    isActive: true,
-    preferences: { focusAreas: ['academics'] }
-  }
-
-  const sanitized = sanitizeUser(mockUserDoc)
   assert(sanitized.passwordHash === undefined, 'sanitizeUser strips passwordHash')
+  assert(sanitized.passwordResetTokenHash === undefined, 'sanitizeUser strips passwordResetTokenHash')
+  assert(sanitized.emailVerificationTokenHash === undefined, 'sanitizeUser strips emailVerificationTokenHash')
   assert(sanitized.__v === undefined, 'sanitizeUser strips Mongoose __v')
-  assert(sanitized.id === '507f1f77bcf86cd799439011', 'sanitizeUser provides string id')
-  assert(sanitized.username === 'alexchen_ai', 'sanitizeUser retains clean username')
+  assert(sanitized.id === testUser._id, 'sanitizeUser provides string id')
+  assert(sanitized.isGoogleLinked === true && sanitized.profileCompleted === true, 'sanitizeUser exposes isGoogleLinked and profileCompleted')
 
-  // -------------------------------------------------------------
-  // TEST GROUP 5: ERROR HANDLER (DUPLICATE KEY & VALIDATION)
-  // -------------------------------------------------------------
-  console.log('\n--- Group 5: Centralized Error Handler ---')
-
-  let capturedStatus = null
-  let capturedBody = null
-  const mockErrorRes = {
-    statusCode: 200,
-    status(code) {
-      capturedStatus = code
-      return this
-    },
-    json(body) {
-      capturedBody = body
-      return this
+  const captureErrorResponse = (err) => {
+    let out = { status: 0, json: null }
+    const res = {
+      statusCode: 200,
+      status: (code) => {
+        out.status = code
+        return res
+      },
+      json: (body) => {
+        out.json = body
+        return res
+      }
     }
+    errorHandler(err, { method: 'REQ', originalUrl: '/test' }, res, () => {})
+    return out
   }
 
-  // Duplicate email error
-  const duplicateEmailError = {
-    code: 11000,
-    keyPattern: { email: 1 }
-  }
-  errorHandler(duplicateEmailError, {}, mockErrorRes, () => {})
-  assert(capturedStatus === 409, 'errorHandler transforms MongoDB 11000 email error to 409 Conflict')
-  assert(capturedBody?.message?.includes('email address already exists'), 'errorHandler returns friendly duplicate email message')
+  const emailDup = captureErrorResponse({ code: 11000, keyPattern: { email: 1 } })
+  assert(emailDup.status === 409, 'errorHandler maps duplicate email (11000) to 409 Conflict')
+  assert(String(emailDup.json?.message || '').toLowerCase().includes('email'), 'errorHandler returns friendly duplicate email message')
 
-  // Duplicate username error
-  const duplicateUsernameError = {
-    code: 11000,
-    keyPattern: { username: 1 }
-  }
-  errorHandler(duplicateUsernameError, {}, mockErrorRes, () => {})
-  assert(capturedStatus === 409, 'errorHandler transforms MongoDB 11000 username error to 409 Conflict')
-  assert(capturedBody?.message?.includes('username is already taken'), 'errorHandler returns friendly duplicate username message')
+  const userDup = captureErrorResponse({ code: 11000, keyPattern: { username: 1 } })
+  assert(userDup.status === 409, 'errorHandler maps duplicate username (11000) to 409 Conflict')
+  assert(String(userDup.json?.message || '').toLowerCase().includes('username'), 'errorHandler returns friendly duplicate username message')
 
-  // -------------------------------------------------------------
-  // SUMMARY REPORT
-  // -------------------------------------------------------------
   console.log('\n========================================')
   console.log(`TEST SUMMARY: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`)
   console.log('========================================\n')
 
-  if (failedTests > 0) {
-    process.exit(1)
-  }
+  if (failedTests > 0) process.exit(1)
 }
 
 runTests().catch((err) => {
-  console.error('Fatal test runner error:', err)
+  console.error('Unhandled error in testAuth.js:', err)
   process.exit(1)
 })
-

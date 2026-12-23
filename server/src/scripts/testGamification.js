@@ -16,6 +16,7 @@ import {
 } from '../models/index.js'
 import { computeLevelInfo, getWeekDateBounds } from '../services/xp.service.js'
 import { evaluateAndGetAchievements } from '../services/achievement.service.js'
+import { assertSafeTestEnvironment, createTestUserSession } from './testAuthHelper.js'
 
 let passed = 0
 let failed = 0
@@ -49,21 +50,15 @@ const apiCall = async (baseUrl, method, path, { cookie = '', body = undefined } 
 }
 
 const registerAndLogin = async (
-  baseUrl,
+  _baseUrl,
   { username, email, displayName, visibility = 'public', leaderboardOptIn = true }
 ) => {
-  const password = 'StrongPassword123!'
-  const reg = await apiCall(baseUrl, 'POST', '/api/auth/register', {
-    body: { username, email, displayName, password }
-  })
-  assert.equal(reg.status, 201, `Register failed for ${username}: ${JSON.stringify(reg.body)}`)
-  const userId = reg.body.data.user.id
-  await User.findByIdAndUpdate(userId, {
+  const session = await createTestUserSession({ username, email, displayName })
+  await User.findByIdAndUpdate(session.id, {
     visibility,
     'preferences.leaderboardOptIn': leaderboardOptIn
   })
-  const cookie = extractCookie(reg.res)
-  return { userId, username, cookie }
+  return { userId: session.id, username, cookie: session.cookie }
 }
 
 const run = async () => {
@@ -91,6 +86,7 @@ const run = async () => {
     testFail('Group 1 Level/Bounds', err)
   }
 
+  assertSafeTestEnvironment()
   await connectDB()
   const server = http.createServer(app)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))

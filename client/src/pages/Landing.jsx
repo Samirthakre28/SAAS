@@ -122,11 +122,10 @@ export const Landing = () => {
       badge: 'Free Tier',
       highlight: false,
       features: [
-        'Up to 5 active habits',
-        'Basic daily task planner',
-        'Standard 25m Pomodoro timer',
-        '7-day streak history',
-        'Cloud-synced personal workspace'
+        'Up to 5 active habits & 1 active goal',
+        'Daily Planner & Focus Mode timer',
+        '7-day productivity score & analytics',
+        'Yearly activity heatmap, XP & friends leaderboard'
       ],
       ctaText: 'Start Free',
       ctaVariant: 'secondary'
@@ -136,14 +135,13 @@ export const Landing = () => {
       subtitle: 'Exam Sprint',
       price: '₹99',
       duration: '30 days',
-      desc: 'Intensive 30-day exam preparation sprint with full analytics and rank access.',
+      desc: 'Intensive 30-day exam preparation sprint with unlimited habits, goals, and deep analytics.',
       badge: 'Prepaid Pass',
       highlight: false,
       features: [
-        'Unlimited habits & tasks',
-        'Custom Pomodoro durations (15m–90m)',
-        'Class leaderboards & peer podium',
-        '30-day analytics & score breakdown',
+        'Unlimited active habits',
+        'Unlimited active 30/90/180-day goals',
+        '30-day & 90-day analytics trends',
         'No recurring auto-debit'
       ],
       ctaText: 'Choose 1 Month',
@@ -158,10 +156,10 @@ export const Landing = () => {
       badge: 'Save 16%',
       highlight: false,
       features: [
-        'All 1-Month features included',
-        '90-day semester analytics trendline',
-        'JSON student data export',
-        'One-time student payment'
+        'Unlimited active habits & goals',
+        '30-day & 90-day analytics trends',
+        'All planner, focus, heatmap & social features',
+        'One-time 90-day prepaid pass'
       ],
       ctaText: 'Choose 3 Months',
       ctaVariant: 'secondary'
@@ -175,10 +173,10 @@ export const Landing = () => {
       badge: 'Best Value • Save 25%',
       highlight: true,
       features: [
-        'All 3-Month features included',
-        'Full 365-day annual heatmap drill-down',
-        'Exclusive milestone trophies & XP perks',
-        'Prepaid single charge, zero subscription'
+        'Unlimited active habits & goals',
+        '30-day & 90-day analytics trends',
+        'All planner, focus, heatmap & social features',
+        'Prepaid 180-day single charge, zero auto-renewal'
       ],
       ctaText: 'Choose 6 Months',
       ctaVariant: 'primary'

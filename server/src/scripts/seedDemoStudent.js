@@ -17,13 +17,11 @@ import { evaluateAndGetAchievements } from '../services/achievement.service.js'
 import { getUserXpSummary } from '../services/xp.service.js'
 import { addDaysToDateString, getTodayLocalDate } from '../utils/date.js'
 import { calculateHabitStreaks, isHabitScheduledOnDate } from '../utils/habitSchedule.js'
-import { hashPassword } from '../utils/password.js'
 
 const DEMO_USER = {
   displayName: 'Aarav Sharma',
   username: 'aarav_demo',
   email: 'aarav.demo@example.com',
-  password: process.env.DEMO_STUDENT_PASSWORD || 'Demo@12345',
   role: 'student',
   timezone: 'Asia/Kolkata',
   institution: 'NIT Pune',
@@ -53,9 +51,8 @@ const seedDemoStudent = async () => {
   try {
     const tz = DEMO_USER.timezone
     const today = getTodayLocalDate(tz)
-    const passwordHash = await hashPassword(DEMO_USER.password)
 
-    // 1. Upsert ONLY the dedicated demo user without touching any other users
+    // 1. Upsert ONLY the dedicated demo user without touching any other users or creating fake Google identities
     let user = await User.findOne({
       $or: [{ username: DEMO_USER.username }, { email: DEMO_USER.email }]
     })
@@ -64,7 +61,9 @@ const seedDemoStudent = async () => {
       user = await User.create({
         username: DEMO_USER.username,
         email: DEMO_USER.email,
-        passwordHash,
+        provider: 'local',
+        providerSubject: null,
+        passwordHash: null,
         displayName: DEMO_USER.displayName,
         name: DEMO_USER.displayName,
         role: DEMO_USER.role,
@@ -76,6 +75,8 @@ const seedDemoStudent = async () => {
         visibility: 'public',
         isActive: true,
         isEmailVerified: true,
+        profileCompleted: true,
+        onboardingCompleted: true,
         preferences: {
           focusAreas: ['academics', 'coding', 'fitness'],
           theme: 'light',
@@ -87,7 +88,7 @@ const seedDemoStudent = async () => {
     } else {
       user.displayName = DEMO_USER.displayName
       user.name = DEMO_USER.displayName
-      user.passwordHash = passwordHash
+      user.passwordHash = null
       user.role = DEMO_USER.role
       user.timezone = tz
       user.institution = DEMO_USER.institution

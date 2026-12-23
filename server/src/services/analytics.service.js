@@ -141,6 +141,7 @@ const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
   let totalFocusSessions = 0
 
   const dailySeries = []
+  let latestDayScore = null
 
   for (const d of dates) {
     let dayHabitEligible = 0
@@ -191,6 +192,13 @@ const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
       focusMinutes: dayFocusMinutes,
       score: dayScore.score
     })
+
+    if (d === toDate) {
+      latestDayScore = {
+        date: d,
+        ...dayScore
+      }
+    }
   }
 
   const focusTargetForRange = dates.length * DEFAULT_DAILY_FOCUS_TARGET_MINUTES
@@ -234,6 +242,7 @@ const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
   return {
     aggregate,
     dailySeries,
+    latestDayScore,
     domainBreakdown,
     daysCount: dates.length
   }
@@ -310,6 +319,14 @@ export const getAnalyticsSummary = async ({ userId, userTimeZone, range = '7d' }
     focusMinutes: cAgg.components.focus.actualMinutes,
     focusTimeAverage: `${avgFocus}m / day`,
     components: cAgg.components,
+    today: current.latestDayScore || {
+      date: todayLocalDate,
+      score: 0,
+      isEmpty: true,
+      redistributed: false,
+      formula: cAgg.formula,
+      components: cAgg.components
+    },
     chartData: current.dailySeries,
     domainBreakdown: current.domainBreakdown
   }

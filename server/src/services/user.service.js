@@ -5,6 +5,7 @@ import {
   Goal,
   Habit,
   HabitLog,
+  Subscription,
   Task,
   User,
   UserAchievement,
@@ -12,7 +13,6 @@ import {
 } from '../models/index.js'
 import { isValidTimeZone } from '../utils/date.js'
 import { AppError } from '../utils/errors.js'
-import { comparePassword, hashPassword, validatePassword } from '../utils/password.js'
 import { sanitizeUser } from './auth.service.js'
 import { getUserEntitlement } from './subscription.service.js'
 import { getUserXpSummary } from './xp.service.js'
@@ -189,8 +189,8 @@ export const updateUserProfile = async (userId, payload = {}) => {
     const prefs = payload.preferences
     if (prefs.weekStartsOn !== undefined) {
       const normalizedStart = String(prefs.weekStartsOn).trim().toLowerCase()
-      if (!['monday', 'sunday'].includes(normalizedStart)) {
-        throw new AppError('weekStartsOn must be monday or sunday', 400, 'INVALID_PREFERENCE')
+      if (!['monday', 'sunday', 'saturday'].includes(normalizedStart)) {
+        throw new AppError('weekStartsOn must be monday, sunday, or saturday', 400, 'INVALID_PREFERENCE')
       }
       user.preferences.weekStartsOn = normalizedStart
     }
@@ -227,55 +227,10 @@ export const updateUserProfile = async (userId, payload = {}) => {
   return sanitizeUser(user)
 }
 
-export const changeUserPassword = async (userId, { currentPassword, newPassword }) => {
-  if (!currentPassword || !newPassword) {
-    throw new AppError('Current password and new password are required', 400, 'VALIDATION_ERROR')
-  }
-
-  const strength = validatePassword(newPassword)
-  if (!strength.isValid) {
-    throw new AppError(strength.error || 'Invalid password', 400, 'WEAK_PASSWORD')
-  }
-
-  const user = await User.findById(userId).select('+passwordHash')
+export const deactivateUserAccount = async (userId) => {
+  const user = await User.findById(userId)
   if (!user || !user.isActive) {
     throw new AppError('User account not found', 404, 'USER_NOT_FOUND')
-  }
-
-  const matches = await comparePassword(currentPassword, user.passwordHash)
-  if (!matches) {
-    throw new AppError('Current password is incorrect', 401, 'INVALID_CURRENT_PASSWORD')
-  }
-
-  user.passwordHash = await hashPassword(newPassword)
-  user.passwordChangedAt = new Date()
-  user.tokenVersion = (user.tokenVersion ?? 0) + 1
-  user.passwordResetTokenHash = null
-  user.passwordResetExpiresAt = null
-  await user.save()
-  return {
-    updated: true,
-    sessionUser: {
-      id: user._id.toString(),
-      role: user.role,
-      tokenVersion: user.tokenVersion
-    }
-  }
-}
-
-export const deactivateUserAccount = async (userId, { password }) => {
-  if (!password) {
-    throw new AppError('Password confirmation is required to deactivate your account', 400, 'VALIDATION_ERROR')
-  }
-
-  const user = await User.findById(userId).select('+passwordHash')
-  if (!user || !user.isActive) {
-    throw new AppError('User account not found', 404, 'USER_NOT_FOUND')
-  }
-
-  const matches = await comparePassword(password, user.passwordHash)
-  if (!matches) {
-    throw new AppError('Incorrect password confirmation', 401, 'INVALID_PASSWORD')
   }
 
   user.isActive = false
@@ -293,22 +248,14 @@ export const deactivateUserAccount = async (userId, { password }) => {
  * schedules account erasure metadata (30-day window), and preserves legal
  * Subscription/Payment audit records without touching any other user's data.
  */
-export const deleteUserAccount = async (userId, { password, confirmationText } = {}) => {
-  if (!password) {
-    throw new AppError('Password confirmation is required to delete your account', 400, 'VALIDATION_ERROR')
-  }
+export const deleteUserAccount = async (userId, { confirmationText } = {}) => {
   if (String(confirmationText || '').trim() !== 'DELETE') {
     throw new AppError('Please type DELETE to confirm permanent account deletion', 400, 'CONFIRMATION_REQUIRED')
   }
 
-  const user = await User.findById(userId).select('+passwordHash')
+  const user = await User.findById(userId)
   if (!user || !user.isActive) {
     throw new AppError('User account not found', 404, 'USER_NOT_FOUND')
-  }
-
-  const matches = await comparePassword(password, user.passwordHash)
-  if (!matches) {
-    throw new AppError('Incorrect password confirmation', 401, 'INVALID_PASSWORD')
   }
 
   const now = new Date()
@@ -351,10 +298,116 @@ export const deleteUserAccount = async (userId, { password, confirmationText } =
   }
 }
 
+/**
+ * Exports all supported user-owned account & productivity records in JSON format.
+ * Never exports passwordHash, reset/verification token hashes, or another user's records.
+ */
+export const exportUserData = async (userId) => {
+  const user = await User.findById(userId)
+  if (!user || !user.isActive) {
+    throw new AppError('User account not found', 404, 'USER_NOT_FOUND')
+  }
+
+  const [habits, habitLogs, goals, tasks, focusSessions, achievements, xpSummary, subscriptions] =
+    await Promise.all([
+      Habit.find({ userId }).sort({ createdAt: 1 }).lean(),
+      HabitLog.find({ userId }).sort({ scheduledDate: -1 }).limit(1000).lean(),
+      Goal.find({ userId }).sort({ createdAt: 1 }).lean(),
+      Task.find({ userId }).sort({ scheduledDate: -1 }).limit(1000).lean(),
+      FocusSession.find({ userId }).sort({ createdAt: -1 }).limit(1000).lean(),
+      UserAchievement.find({ userId }).sort({ unlockedAt: -1 }).lean(),
+      getUserXpSummary(userId, { timeZone: user.timezone, historyLimit: 100 }),
+      Subscription.find({ userId }).sort({ createdAt: -1 }).lean()
+    ])
+
+  return {
+    exportedAt: new Date().toISOString(),
+    product: 'EUPRESIA',
+    user: sanitizeUser(user),
+    xpSummary,
+    habits: habits.map((h) => ({
+      id: h._id.toString(),
+      title: h.title,
+      description: h.description || '',
+      category: h.category,
+      scheduleType: h.scheduleType,
+      selectedWeekdays: h.selectedWeekdays,
+      targetValue: h.targetValue,
+      targetUnit: h.targetUnit,
+      startDate: h.startDate,
+      endDate: h.endDate || null,
+      status: h.status,
+      createdAt: h.createdAt
+    })),
+    habitLogs: habitLogs.map((l) => ({
+      id: l._id.toString(),
+      habitId: l.habitId?.toString() || null,
+      scheduledDate: l.scheduledDate,
+      status: l.status,
+      actualValue: l.actualValue ?? 0,
+      completedAt: l.completedAt || null
+    })),
+    goals: goals.map((g) => ({
+      id: g._id.toString(),
+      title: g.title,
+      description: g.description || '',
+      category: g.category,
+      durationDays: g.durationDays,
+      startDate: g.startDate,
+      endDate: g.endDate,
+      targetMetric: g.targetMetric,
+      currentMetric: g.currentMetric ?? 0,
+      unit: g.unit || 'count',
+      status: g.status,
+      createdAt: g.createdAt
+    })),
+    tasks: tasks.map((t) => ({
+      id: t._id.toString(),
+      goalId: t.goalId ? t.goalId.toString() : null,
+      habitId: t.habitId ? t.habitId.toString() : null,
+      title: t.title,
+      notes: t.notes || '',
+      scheduledDate: t.scheduledDate,
+      dueTime: t.dueTime || null,
+      priority: t.priority,
+      category: t.category,
+      estimatedDurationMinutes: t.estimatedDurationMinutes ?? 25,
+      status: t.status,
+      completedAt: t.completedAt || null
+    })),
+    focusSessions: focusSessions.map((s) => ({
+      id: s._id.toString(),
+      taskId: s.taskId ? s.taskId.toString() : null,
+      label: s.label,
+      mode: s.mode,
+      localDate: s.localDate,
+      targetDurationSeconds: s.targetDurationSeconds,
+      actualFocusMinutes: s.actualFocusMinutes ?? 0,
+      status: s.status,
+      startedAt: s.startedAt,
+      endedAt: s.endedAt || null
+    })),
+    achievements: achievements.map((a) => ({
+      key: a.achievementKey,
+      xpAwarded: a.xpAwarded,
+      unlockedAt: a.unlockedAt
+    })),
+    subscriptions: subscriptions.map((s) => ({
+      id: s._id.toString(),
+      planCode: s.planCode,
+      pricePaid: s.pricePaid,
+      currency: s.currency,
+      startsAt: s.startsAt,
+      endsAt: s.endsAt,
+      status: s.status
+    }))
+  }
+}
+
 export default {
   getUserProfileWithStats,
   updateUserProfile,
-  changeUserPassword,
   deactivateUserAccount,
-  deleteUserAccount
+  deleteUserAccount,
+  exportUserData
 }
