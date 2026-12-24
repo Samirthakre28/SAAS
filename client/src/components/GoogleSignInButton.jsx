@@ -5,6 +5,12 @@ import { useTheme } from '../hooks/useTheme.js'
 const GIS_SCRIPT_SRC = 'https://accounts.google.com/gsi/client'
 
 let gisLoadPromise = null
+let initializedClientId = null
+let activeOnCredential = null
+let activeOnError = null
+
+const normalizeClientId = (raw) =>
+  typeof raw === 'string' ? raw.replace(/^['"]|['"]$/g, '').trim() : ''
 
 const loadGoogleIdentityScript = () => {
   if (typeof window === 'undefined') {
@@ -17,10 +23,29 @@ const loadGoogleIdentityScript = () => {
     gisLoadPromise = new Promise((resolve, reject) => {
       const existing = document.querySelector(`script[src="${GIS_SCRIPT_SRC}"]`)
       if (existing) {
-        existing.addEventListener('load', () => resolve(window.google), { once: true })
+        if (window.google?.accounts?.id) {
+          resolve(window.google)
+          return
+        }
+        existing.addEventListener(
+          'load',
+          () => {
+            if (window.google?.accounts?.id) {
+              resolve(window.google)
+            } else {
+              gisLoadPromise = null
+              reject(new Error('Google Identity Services did not initialize cleanly.'))
+            }
+          },
+          { once: true }
+        )
         existing.addEventListener(
           'error',
-          () => reject(new Error('Unable to load Google Identity Services.')),
+          () => {
+            gisLoadPromise = null
+            existing.remove()
+            reject(new Error('Unable to load Google Identity Services.'))
+          },
           { once: true }
         )
         return
@@ -34,11 +59,13 @@ const loadGoogleIdentityScript = () => {
         if (window.google?.accounts?.id) {
           resolve(window.google)
         } else {
+          gisLoadPromise = null
           reject(new Error('Google Identity Services did not initialize cleanly.'))
         }
       }
       script.onerror = () => {
         gisLoadPromise = null
+        script.remove()
         reject(new Error('Unable to load Google Sign-In script. Check your network or blocker settings.'))
       }
       document.head.appendChild(script)
@@ -60,18 +87,16 @@ export const GoogleSignInButton = ({
 }) => {
   const { isDark } = useTheme()
   const buttonContainerRef = useRef(null)
-  const onCredentialRef = useRef(onCredential)
-  const onErrorRef = useRef(onError)
 
-  const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim()
+  const clientId = normalizeClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID)
   const [scriptState, setScriptState] = useState(clientId ? 'loading' : 'unconfigured')
 
   useEffect(() => {
-    onCredentialRef.current = onCredential
+    activeOnCredential = onCredential
   }, [onCredential])
 
   useEffect(() => {
-    onErrorRef.current = onError
+    activeOnError = onError
   }, [onError])
 
   useEffect(() => {
@@ -82,28 +107,32 @@ export const GoogleSignInButton = ({
       .then((google) => {
         if (cancelled || !buttonContainerRef.current) return
 
-        google.accounts.id.initialize({
-          client_id: clientId,
-          ux_mode: 'popup',
-          callback: async (response) => {
-            if (!response?.credential) {
-              onErrorRef.current?.('Google did not return a credential. Please try again.')
-              return
+        // Initialize GIS only once per Client ID to avoid duplicate init warnings and lost callbacks
+        if (initializedClientId !== clientId) {
+          google.accounts.id.initialize({
+            client_id: clientId,
+            ux_mode: 'popup',
+            callback: async (response) => {
+              if (!response?.credential) {
+                activeOnError?.('Google did not return a credential. Please try again.')
+                return
+              }
+              await activeOnCredential?.(response.credential)
+            },
+            error_callback: (err) => {
+              if (err?.type === 'popup_closed') {
+                activeOnError?.('Google sign-in was cancelled.')
+              } else if (err?.type === 'popup_failed_to_open') {
+                activeOnError?.(
+                  'Google sign-in popup was blocked. Please allow popups for this site and try again.'
+                )
+              } else {
+                activeOnError?.('Unable to complete Google sign-in. Please try again.')
+              }
             }
-            await onCredentialRef.current?.(response.credential)
-          },
-          error_callback: (err) => {
-            if (err?.type === 'popup_closed') {
-              onErrorRef.current?.('Google sign-in was cancelled.')
-            } else if (err?.type === 'popup_failed_to_open') {
-              onErrorRef.current?.(
-                'Google sign-in popup was blocked. Please allow popups for this site and try again.'
-              )
-            } else {
-              onErrorRef.current?.('Unable to complete Google sign-in. Please try again.')
-            }
-          }
-        })
+          })
+          initializedClientId = clientId
+        }
 
         buttonContainerRef.current.innerHTML = ''
         const containerWidth = Math.max(
@@ -124,7 +153,7 @@ export const GoogleSignInButton = ({
       .catch((err) => {
         if (cancelled) return
         setScriptState('error')
-        onErrorRef.current?.(
+        activeOnError?.(
           err?.message || 'Unable to load Google Sign-In. Please check your connection and try again.'
         )
       })
@@ -136,13 +165,13 @@ export const GoogleSignInButton = ({
 
   const handleFallbackClick = () => {
     if (!clientId) {
-      onErrorRef.current?.(
+      onError?.(
         'Google Sign-In is not configured yet (missing VITE_GOOGLE_CLIENT_ID). Please try again later.'
       )
       return
     }
     if (scriptState === 'error') {
-      onErrorRef.current?.(
+      onError?.(
         'Google Sign-In failed to load. Please disable strict blockers or refresh and try again.'
       )
     }
