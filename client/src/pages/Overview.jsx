@@ -19,6 +19,7 @@ import {
   Trophy,
   Users,
   Flame,
+  AlertCircle,
   Loader2
 } from 'lucide-react'
 import { Card } from '../components/ui/Card.jsx'
@@ -33,6 +34,7 @@ import {
   focusApi,
   analyticsApi,
   xpApi,
+  getApiErrorMessage,
   achievementsApi,
   friendsApi,
   leaderboardApi
@@ -144,6 +146,7 @@ export const Overview = () => {
     currentUserRank: null
   })
   const [busyId, setBusyId] = useState(null)
+  const [actionError, setActionError] = useState('')
 
   const loadOverview = useCallback(async () => {
     if (!isAuthenticated) {
@@ -206,6 +209,7 @@ export const Overview = () => {
     }
     if (busyId) return
     setBusyId(habit.id)
+    setActionError('')
     try {
       if (habit.completedToday) {
         await habitsApi.undoCheckIn(habit.id)
@@ -213,8 +217,8 @@ export const Overview = () => {
         await habitsApi.checkIn(habit.id, habit.habitType === 'measurable' ? { actualValue: habit.targetValue } : {})
       }
       await loadOverview()
-    } catch {
-      // Keep UI responsive
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Unable to update habit check-in.'))
     } finally {
       setBusyId(null)
     }
@@ -226,6 +230,7 @@ export const Overview = () => {
     }
     if (busyId) return
     setBusyId(task.id)
+    setActionError('')
     try {
       if (task.status === 'completed') {
         await tasksApi.reopen(task.id)
@@ -233,8 +238,8 @@ export const Overview = () => {
         await tasksApi.complete(task.id)
       }
       await loadOverview()
-    } catch {
-      // Keep UI responsive
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Unable to update task status.'))
     } finally {
       setBusyId(null)
     }
@@ -290,6 +295,25 @@ export const Overview = () => {
           </Link>
         </div>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-active)] text-xs text-[var(--text-primary)] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-primary)]" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            className="text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 2. Hero Summary: Productivity Score + Activity Rings */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

@@ -38,6 +38,10 @@ const startServer = async () => {
     const msg = reason instanceof Error ? reason.message : 'Unhandled rejection'
     console.error('⚠️ Unhandled promise rejection:', msg)
   })
+  process.on('uncaughtException', (err) => {
+    console.error('❌ Uncaught exception:', err?.message || 'Unknown error')
+    handleExit('uncaughtException')
+  })
 }
 
 startServer().catch((err) => {

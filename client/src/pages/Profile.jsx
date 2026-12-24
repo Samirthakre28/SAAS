@@ -193,10 +193,10 @@ export const Profile = () => {
                 <h1 className="text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
                   {user.displayName}
                 </h1>
-                <Badge variant={entitlement.isPremium ? 'emerald' : 'default'} size="sm">
+                <Badge variant={entitlement.isPremium ? 'gold' : 'default'} size="sm">
                   {entitlement.isPremium ? entitlement.planName : 'Free Plan'}
                 </Badge>
-                <Badge variant="purple" size="sm">
+                <Badge variant="cream" size="sm">
                   Lv.{stats.level || 1} • {stats.rankTier || 'Tier I'}
                 </Badge>
               </div>

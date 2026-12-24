@@ -18,8 +18,7 @@ const friendshipSchema = new mongoose.Schema(
     },
     pairHash: {
       type: String,
-      required: [true, 'pairHash is required'],
-      unique: true
+      required: [true, 'pairHash is required']
     },
     status: {
       type: String,

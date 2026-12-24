@@ -1,11 +1,17 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { authApi, getApiErrorMessage } from '../services/api.js'
+import { isTransientAuthError } from '../utils/authError.js'
 
 const AuthContext = createContext(null)
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const userRef = useRef(null)
+
+  useEffect(() => {
+    userRef.current = user
+  }, [user])
 
   const checkAuth = useCallback(async () => {
     setIsLoading(true)
@@ -13,8 +19,11 @@ export const AuthProvider = ({ children }) => {
       const response = await authApi.getMe()
       const currentUser = response.data?.data?.user || null
       setUser(response.data?.success ? currentUser : null)
-      return currentUser
-    } catch {
+      return response.data?.success ? currentUser : null
+    } catch (error) {
+      if (isTransientAuthError(error)) {
+        return userRef.current
+      }
       setUser(null)
       return null
     } finally {
@@ -31,9 +40,11 @@ export const AuthProvider = ({ children }) => {
         if (!isMounted) return
         const currentUser = response.data?.data?.user || null
         setUser(response.data?.success ? currentUser : null)
-      } catch {
+      } catch (error) {
         if (!isMounted) return
-        setUser(null)
+        if (!isTransientAuthError(error)) {
+          setUser(null)
+        }
       } finally {
         if (isMounted) {
           setIsLoading(false)

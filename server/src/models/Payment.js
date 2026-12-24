@@ -24,7 +24,6 @@ const paymentSchema = new mongoose.Schema(
     razorpayOrderId: {
       type: String,
       required: [true, 'razorpayOrderId is required'],
-      unique: true,
       trim: true
     },
     razorpayPaymentId: {

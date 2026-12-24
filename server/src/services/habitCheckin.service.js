@@ -51,7 +51,7 @@ const upsertHabitLogAtomic = async (
     return await HabitLog.findOneAndUpdate(
       { habitId, scheduledDate },
       updateDoc,
-      { upsert: true, new: true, runValidators: true, session }
+      { upsert: true, returnDocument: 'after', runValidators: true, session }
     )
   } catch (err) {
     // Handle concurrent first-insert race on unique (habitId, scheduledDate)
@@ -59,7 +59,7 @@ const upsertHabitLogAtomic = async (
       return HabitLog.findOneAndUpdate(
         { habitId, scheduledDate },
         updateDoc,
-        { upsert: false, new: true, runValidators: true, session }
+        { upsert: false, returnDocument: 'after', runValidators: true, session }
       )
     }
     throw err
@@ -93,7 +93,7 @@ const syncActivityAndXp = async (
             }
           }
         },
-        { upsert: true, new: true, session }
+        { upsert: true, returnDocument: 'after', session }
       )
     } catch (err) {
       if (err.code !== 11000) throw err
@@ -175,7 +175,7 @@ const syncActivityAndXp = async (
         reversedAt: new Date()
       }
     },
-    { new: true, session }
+    { returnDocument: 'after', session }
   )
 
   if (!claimedAward) {

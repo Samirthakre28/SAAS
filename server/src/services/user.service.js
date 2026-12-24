@@ -221,6 +221,9 @@ export const updateUserProfile = async (userId, payload = {}) => {
 
   if (payload.onboardingCompleted !== undefined) {
     user.onboardingCompleted = Boolean(payload.onboardingCompleted)
+    if (user.onboardingCompleted && user.displayName && user.username) {
+      user.profileCompleted = true
+    }
   }
 
   await user.save()
