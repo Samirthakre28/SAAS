@@ -15,6 +15,8 @@
  */
 
 import '../config/env.js'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import mongoose from 'mongoose'
 import { maskMongoUri } from '../config/db.js'
 import { config } from '../config/env.js'
@@ -29,10 +31,11 @@ import {
   Subscription,
   Task,
   User,
+  UserAchievement,
   XpLedger
 } from '../models/index.js'
 
-const MODELS = [
+export const MODELS = [
   User,
   Habit,
   HabitLog,
@@ -41,6 +44,7 @@ const MODELS = [
   FocusSession,
   ActivityEvent,
   XpLedger,
+  UserAchievement,
   Friendship,
   Subscription,
   Payment
@@ -106,13 +110,18 @@ const run = async () => {
       const indexes = await Model.collection.indexes()
       console.log(`  OK [${Model.modelName}] ${indexes.length} indexes verified`)
     }
-    console.log('\nAll 11 model indexes synchronized non-destructively.')
+    console.log(`\nAll ${MODELS.length} model indexes synchronized non-destructively.`)
   } finally {
     await mongoose.disconnect()
   }
 }
 
-run().catch((err) => {
-  console.error('INDEX SYNC ERROR:', maskMongoUri(err?.message || 'Unknown error'))
-  process.exit(1)
-})
+const isDirectExecution =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+
+if (isDirectExecution) {
+  run().catch((err) => {
+    console.error('INDEX SYNC ERROR:', maskMongoUri(err?.message || 'Unknown error'))
+    process.exit(1)
+  })
+}
