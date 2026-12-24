@@ -18,14 +18,14 @@ app.disable('x-powered-by')
 app.set('trust proxy', 1)
 
 // Security headers via Helmet
+const shouldEnableHsts = config.env === 'production' || process.env.RENDER === 'true'
 app.use(
   helmet({
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     crossOriginResourcePolicy: { policy: 'cross-origin' },
-    hsts:
-      config.env === 'production'
-        ? { maxAge: 31536000, includeSubDomains: true }
-        : false
+    hsts: shouldEnableHsts
+      ? { maxAge: 31536000, includeSubDomains: true }
+      : false
   })
 )
 

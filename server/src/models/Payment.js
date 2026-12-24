@@ -87,7 +87,6 @@ paymentSchema.index(
   { razorpayPaymentId: 1 },
   {
     unique: true,
-    sparse: true,
     partialFilterExpression: { razorpayPaymentId: { $type: 'string' } }
   }
 )

@@ -1,12 +1,40 @@
 import rateLimit from 'express-rate-limit'
+import { config } from '../config/env.js'
 
 /**
- * NOTE ON HORIZONTAL SCALING (Render Multi-Instance):
- * These limiters use express-rate-limit's default MemoryStore, which is effective for
- * single-instance deployments with `app.set('trust proxy', 1)`. When scaling to
- * multiple Render instances behind the load balancer, plug a shared Redis store
- * (e.g., `rate-limit-redis` connected via REDIS_URL) into each limiter's `store` option.
+ * Validates REDIS_URL safely without ever logging credentials.
+ * Multi-instance horizontal scaling requires attaching a shared Redis store
+ * (e.g. `rate-limit-redis` connected via REDIS_URL) instead of MemoryStore.
  */
+const validateRedisUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return { configured: false, valid: false }
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return { configured: false, valid: false }
+  try {
+    const parsed = new URL(trimmed)
+    const valid = parsed.protocol === 'redis:' || parsed.protocol === 'rediss:'
+    if (!valid) {
+      throw new Error('REDIS_URL must use redis:// or rediss:// protocol.')
+    }
+    return { configured: true, valid: true }
+  } catch {
+    throw new Error('INVALID_REDIS_URL: REDIS_URL is configured but cannot be parsed safely.')
+  }
+}
+
+const redisStatus = validateRedisUrl(config.redisUrl)
+if (redisStatus.configured) {
+  console.warn(
+    '⚠️  RATE_LIMIT_NOTICE: REDIS_URL is configured, but shared Redis store adapter is not yet wired. ' +
+      'Single-instance MemoryStore remains active until rate-limit-redis is enabled.'
+  )
+}
+
+export const rateLimiterStatus = {
+  mode: 'memory_single_instance',
+  redisConfigured: redisStatus.configured,
+  horizontallyScalable: false
+}
 
 const makeLimiter = ({ max, message }) =>
   rateLimit({
