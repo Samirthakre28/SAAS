@@ -13,8 +13,9 @@ import {
 
 const router = Router()
 
-// Public CSRF bootstrap endpoint for cross-origin SPA sessions
+// Public CSRF bootstrap & quiet session-check endpoints for SPA startup
 router.get('/csrf-token', authController.getCsrfToken)
+router.get('/session', authController.getSession)
 
 // Google-only authentication endpoint (protected with dedicated rate limiting)
 router.post('/google', authRateLimiter, validateGoogleAuthBody, authController.googleAuth)

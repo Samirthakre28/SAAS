@@ -1,9 +1,12 @@
+import { User } from '../models/index.js'
 import authService, { sanitizeUser } from '../services/auth.service.js'
 import {
+  AUTH_COOKIE_NAME,
   clearAuthCookie,
   generateCsrfToken,
   generateToken,
-  setAuthCookie
+  setAuthCookie,
+  verifyToken
 } from '../utils/token.js'
 
 /**
@@ -36,6 +39,73 @@ export const logout = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: 'Logged out successfully'
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * Safe session hydration endpoint for SPA startup.
+ * Always returns 200 so logged-out visitors do not trigger a noisy 401 console error.
+ * Leaves GET /api/auth/me strictly protected (401 when unauthenticated).
+ */
+export const getSession = async (req, res, next) => {
+  try {
+    let token = req.cookies?.[AUTH_COOKIE_NAME]
+    if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+      token = req.headers.authorization.split(' ')[1]
+    }
+
+    if (!token) {
+      const csrfToken = generateCsrfToken('guest')
+      res.setHeader('X-CSRF-Token', csrfToken)
+      return res.status(200).json({
+        success: true,
+        data: { authenticated: false, user: null, csrfToken }
+      })
+    }
+
+    let decoded
+    try {
+      decoded = verifyToken(token)
+    } catch {
+      clearAuthCookie(res)
+      const csrfToken = generateCsrfToken('guest')
+      res.setHeader('X-CSRF-Token', csrfToken)
+      return res.status(200).json({
+        success: true,
+        data: { authenticated: false, user: null, csrfToken }
+      })
+    }
+
+    const user = decoded?.userId
+      ? await User.findById(decoded.userId).select('-passwordHash')
+      : null
+
+    const currentTokenVersion = user?.tokenVersion ?? 0
+    const tokenVersion = decoded?.tv ?? 0
+    const isPasswordRevoked =
+      user?.passwordChangedAt &&
+      decoded?.iat &&
+      decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000
+
+    if (!user || !user.isActive || tokenVersion !== currentTokenVersion || isPasswordRevoked) {
+      clearAuthCookie(res)
+      const csrfToken = generateCsrfToken('guest')
+      res.setHeader('X-CSRF-Token', csrfToken)
+      return res.status(200).json({
+        success: true,
+        data: { authenticated: false, user: null, csrfToken }
+      })
+    }
+
+    const sanitized = sanitizeUser(user)
+    const csrfToken = generateCsrfToken(sanitized.id)
+    res.setHeader('X-CSRF-Token', csrfToken)
+    return res.status(200).json({
+      success: true,
+      data: { authenticated: true, user: sanitized, csrfToken }
     })
   } catch (error) {
     next(error)
@@ -150,6 +220,7 @@ export const linkGoogle = async (req, res, next) => {
 
 export default {
   getCsrfToken,
+  getSession,
   logout,
   getMe,
   requestVerification,

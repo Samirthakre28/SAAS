@@ -120,6 +120,7 @@ api.interceptors.response.use(
 )
 
 export const authApi = {
+  getSession: () => api.get('/auth/session'),
   googleAuth: (idToken, mode = 'auto') => api.post('/auth/google', { idToken, mode }),
   completeProfile: (payload) => api.post('/auth/complete-profile', payload),
   linkGoogle: (idToken) => api.post('/auth/google/link', { idToken }),

@@ -35,10 +35,10 @@ export const AuthProvider = ({ children }) => {
   const checkAuth = useCallback(async () => {
     setIsLoading(true)
     try {
-      const response = await authApi.getMe()
+      const response = await authApi.getSession()
       const currentUser = response.data?.data?.user || null
-      setUser(response.data?.success ? currentUser : null)
-      return response.data?.success ? currentUser : null
+      setUser(response.data?.success && response.data?.data?.authenticated ? currentUser : null)
+      return response.data?.success && response.data?.data?.authenticated ? currentUser : null
     } catch (error) {
       if (isTransientAuthError(error)) {
         return userRef.current
@@ -55,10 +55,10 @@ export const AuthProvider = ({ children }) => {
 
     const initAuth = async () => {
       try {
-        const response = await authApi.getMe()
+        const response = await authApi.getSession()
         if (!isMounted) return
         const currentUser = response.data?.data?.user || null
-        setUser(response.data?.success ? currentUser : null)
+        setUser(response.data?.success && response.data?.data?.authenticated ? currentUser : null)
       } catch (error) {
         if (!isMounted) return
         if (!isTransientAuthError(error)) {
