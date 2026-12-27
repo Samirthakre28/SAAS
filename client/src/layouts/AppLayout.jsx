@@ -90,7 +90,10 @@ export const AppLayout = () => {
   const { user, isAuthenticated, logout } = useAuth()
 
   useEffect(() => {
-    if (!isAuthenticated || !user) return
+    if (!isAuthenticated || !user?.id) {
+      setXpSummary({ level: 1, totalXp: 0, xpToNextLevel: 200, weeklyXp: 0 })
+      return
+    }
     let cancelled = false
     xpApi
       .getSummary({ limit: 1 })
@@ -103,7 +106,7 @@ export const AppLayout = () => {
     return () => {
       cancelled = true
     }
-  }, [isAuthenticated, user, location.pathname])
+  }, [isAuthenticated, user?.id, location.pathname])
 
   const handleLogout = async () => {
     if (isLoggingOut) return
