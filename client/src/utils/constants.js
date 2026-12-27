@@ -80,14 +80,20 @@ export const FOCUS_AREAS = [
   'health'
 ]
 
+const AUTH_LOOP_PATHS = new Set(['/login', '/register', '/complete-profile', '/verify-email'])
+
 /**
  * Validates that a post-auth navigation redirect target is a strict internal path.
- * Blocks protocol-relative (`//evil.com`), backslash, or external scheme redirects.
+ * Blocks protocol-relative (`//evil.com`), backslash, external scheme, and auth-loop redirects.
  */
 export const getSafeRedirectPath = (rawPath, fallback = '/overview') => {
   if (typeof rawPath !== 'string') return fallback
   const trimmed = rawPath.trim()
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return fallback
+  }
+  const basePath = trimmed.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/'
+  if (AUTH_LOOP_PATHS.has(basePath)) {
     return fallback
   }
   return trimmed

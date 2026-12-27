@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowRight, Loader2, User } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
@@ -18,6 +18,15 @@ export const CompleteProfile = () => {
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const hasPrefilledRef = useRef(Boolean(user?.displayName || user?.username))
+
+  // Prefill once if user session hydrates asynchronously after a browser refresh
+  useEffect(() => {
+    if (!user || hasPrefilledRef.current) return
+    setDisplayName((prev) => prev || user.displayName || user.name || '')
+    setUsername((prev) => prev || user.username || '')
+    hasPrefilledRef.current = true
+  }, [user])
 
   if (!isLoading && user?.profileCompleted) {
     return <Navigate to={redirectTo} replace />
