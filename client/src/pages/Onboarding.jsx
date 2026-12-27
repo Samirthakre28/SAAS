@@ -68,16 +68,20 @@ export const Onboarding = () => {
   const [isSaving, setIsSaving] = useState(false)
   const [submitError, setSubmitError] = useState('')
 
-  // Step 2 Form State (Student Profile)
+  const draftKey = authUser?.id ? `eupresia_onboarding_draft_${authUser.id}` : null
+
+  // Step 2 Form State (Student Profile) — strictly scoped per authenticated user ID
   const [profile, setProfile] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem('eupresia_onboarding_draft')
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (parsed?.profile) return parsed.profile
+    if (authUser?.id) {
+      try {
+        const saved = sessionStorage.getItem(`eupresia_onboarding_draft_${authUser.id}`)
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          if (parsed?.profile) return parsed.profile
+        }
+      } catch {
+        // Ignore storage errors
       }
-    } catch {
-      // Ignore storage errors
     }
     return {
       name: '',
@@ -125,15 +129,16 @@ export const Onboarding = () => {
   }, [isAuthenticated, authUser])
 
   useEffect(() => {
+    if (!draftKey) return
     try {
       sessionStorage.setItem(
-        'eupresia_onboarding_draft',
+        draftKey,
         JSON.stringify({ profile, preferences, selectedHabits })
       )
     } catch {
       // Ignore storage errors
     }
-  }, [profile, preferences, selectedHabits])
+  }, [draftKey, profile, preferences, selectedHabits])
 
   // Step 2 Validation
   const validateStep2 = () => {
@@ -270,6 +275,7 @@ export const Onboarding = () => {
       }
 
       try {
+        if (draftKey) sessionStorage.removeItem(draftKey)
         sessionStorage.removeItem('eupresia_onboarding_draft')
       } catch {
         // Ignore storage errors

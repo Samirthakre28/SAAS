@@ -168,9 +168,10 @@ const buildGoogleDisplayName = (rawName, fallbackUsername) => {
 
 /**
  * Authenticates or registers a user via a verified Google ID token.
+ * Enforces explicit mode separation when mode is 'login' or 'signup'.
  * Never automatically merges with an existing unlinked account based solely on email.
  */
-export const authenticateWithGoogle = async ({ idToken } = {}) => {
+export const authenticateWithGoogle = async ({ idToken, mode = 'auto' } = {}) => {
   const googleIdentity = await verifyGoogleIdToken(idToken)
   const { sub, email, name, picture } = googleIdentity
 
@@ -181,6 +182,13 @@ export const authenticateWithGoogle = async ({ idToken } = {}) => {
   // 1. Existing user already linked to this Google subject
   const existingGoogleUser = await User.findOne({ providerSubject: sub })
   if (existingGoogleUser) {
+    if (mode === 'signup') {
+      throw AppError.conflict(
+        'An account with this Google profile already exists. Please use Login to access your account.',
+        'ACCOUNT_ALREADY_EXISTS'
+      )
+    }
+
     if (!existingGoogleUser.isActive) {
       throw AppError.forbidden(
         'This account has been deactivated. Please contact support.',
@@ -220,6 +228,14 @@ export const authenticateWithGoogle = async ({ idToken } = {}) => {
     throw AppError.conflict(
       'An existing account uses this email address. For your security, automatic merging is disabled — please link your Google account through support or your existing verified session.',
       'ACCOUNT_EXISTS_LINK_REQUIRED'
+    )
+  }
+
+  // 3. Dedicated Login mode must not silently register new accounts
+  if (mode === 'login') {
+    throw AppError.notFound(
+      'No EUPRESIA account found for this Google profile. Please sign up first.',
+      'ACCOUNT_NOT_FOUND'
     )
   }
 

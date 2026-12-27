@@ -72,6 +72,15 @@ app.use(cookieParser())
 app.use(sanitizeInputs)
 app.use(createCsrfProtection(allowedOrigins))
 
+// Prevent browser/proxy caching of personalized or auth API responses across account switches
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  res.setHeader('Pragma', 'no-cache')
+  res.setHeader('Expires', '0')
+  res.setHeader('Vary', 'Origin, Cookie')
+  next()
+})
+
 // Rate limiting for API endpoints (exempt lightweight uptime health probe)
 app.use('/api', (req, res, next) => {
   if (req.path === '/health' || req.path === '/health/') {

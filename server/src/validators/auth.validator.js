@@ -11,7 +11,7 @@ export const validateGoogleAuthBody = (req, res, next) => {
     return next(AppError.badRequest('Request body must be a JSON object.'))
   }
 
-  const allowedKeys = ['idToken']
+  const allowedKeys = ['idToken', 'mode']
   const unexpected = Object.keys(req.body).filter((k) => !allowedKeys.includes(k))
   if (unexpected.length > 0) {
     return next(AppError.badRequest(`Unexpected request fields: ${unexpected.join(', ')}`))
@@ -19,6 +19,13 @@ export const validateGoogleAuthBody = (req, res, next) => {
 
   if (typeof req.body.idToken !== 'string' || !req.body.idToken.trim()) {
     return next(AppError.badRequest('Google ID token (idToken) is required.'))
+  }
+
+  if (req.body.mode !== undefined) {
+    const allowedModes = ['login', 'signup', 'auto']
+    if (typeof req.body.mode !== 'string' || !allowedModes.includes(req.body.mode)) {
+      return next(AppError.badRequest('mode must be login, signup, or auto.'))
+    }
   }
 
   return next()

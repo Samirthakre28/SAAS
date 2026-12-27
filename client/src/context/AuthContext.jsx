@@ -1,6 +1,25 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { authApi, getApiErrorMessage } from '../services/api.js'
+import { authApi, clearCsrfToken, getApiErrorMessage } from '../services/api.js'
 import { isTransientAuthError } from '../utils/authError.js'
+
+const clearTransientSessionData = () => {
+  try {
+    sessionStorage.removeItem('student_os_pending_action')
+    sessionStorage.removeItem('eupresia_onboarding_draft')
+    const keysToRemove = []
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const k = sessionStorage.key(i)
+      if (k && k.startsWith('eupresia_onboarding_draft_')) {
+        keysToRemove.push(k)
+      }
+    }
+    for (const k of keysToRemove) {
+      sessionStorage.removeItem(k)
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+}
 
 const AuthContext = createContext(null)
 
@@ -59,9 +78,12 @@ export const AuthProvider = ({ children }) => {
     }
   }, [])
 
-  const googleSignIn = useCallback(async (idToken) => {
+  const googleSignIn = useCallback(async (idToken, mode = 'auto') => {
     try {
-      const response = await authApi.googleAuth(idToken)
+      // Clear any prior account's CSRF token and transient session drafts before switching identity
+      clearCsrfToken()
+      clearTransientSessionData()
+      const response = await authApi.googleAuth(idToken, mode)
       const authedUser = response.data?.data?.user
       if (!response.data?.success || !authedUser) {
         throw new Error('Google sign-in did not return a valid user session.')
@@ -75,9 +97,12 @@ export const AuthProvider = ({ children }) => {
         )
       }
     } catch (error) {
-      throw new Error(
+      const err = new Error(
         getApiErrorMessage(error, 'Unable to sign in with Google. Please try again.')
       )
+      err.code = error.response?.data?.details || null
+      err.status = error.response?.status || null
+      throw err
     }
   }, [])
 
@@ -100,10 +125,12 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
-      setUser(null)
     } catch (error) {
-      setUser(null)
       throw new Error(getApiErrorMessage(error, 'Failed to sign out cleanly.'))
+    } finally {
+      clearCsrfToken()
+      clearTransientSessionData()
+      setUser(null)
     }
   }, [])
 

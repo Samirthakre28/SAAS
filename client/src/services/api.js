@@ -18,6 +18,11 @@ const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete'])
 let inMemoryCsrfToken = null
 let csrfBootstrapPromise = null
 
+export const clearCsrfToken = () => {
+  inMemoryCsrfToken = null
+  csrfBootstrapPromise = null
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
@@ -115,7 +120,7 @@ api.interceptors.response.use(
 )
 
 export const authApi = {
-  googleAuth: (idToken) => api.post('/auth/google', { idToken }),
+  googleAuth: (idToken, mode = 'auto') => api.post('/auth/google', { idToken, mode }),
   completeProfile: (payload) => api.post('/auth/complete-profile', payload),
   linkGoogle: (idToken) => api.post('/auth/google/link', { idToken }),
   logout: () => api.post('/auth/logout'),

@@ -83,7 +83,8 @@ export const GoogleSignInButton = ({
   onCredential,
   onError,
   disabled = false,
-  isBusy = false
+  isBusy = false,
+  text = 'continue_with'
 }) => {
   const { isDark } = useTheme()
   const buttonContainerRef = useRef(null)
@@ -112,6 +113,7 @@ export const GoogleSignInButton = ({
           google.accounts.id.initialize({
             client_id: clientId,
             ux_mode: 'popup',
+            auto_select: false,
             callback: async (response) => {
               if (!response?.credential) {
                 activeOnError?.('Google did not return a credential. Please try again.')
@@ -143,7 +145,7 @@ export const GoogleSignInButton = ({
           type: 'standard',
           theme: isDark ? 'filled_black' : 'outline',
           size: 'large',
-          text: 'continue_with',
+          text,
           shape: 'pill',
           logo_alignment: 'left',
           width: containerWidth
@@ -161,7 +163,7 @@ export const GoogleSignInButton = ({
     return () => {
       cancelled = true
     }
-  }, [clientId, isDark])
+  }, [clientId, isDark, text])
 
   const handleFallbackClick = () => {
     if (!clientId) {
