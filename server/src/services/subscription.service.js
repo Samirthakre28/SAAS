@@ -1,3 +1,8 @@
+import {
+  SUPER_ADMIN_ROLE,
+  buildLifetimePremiumEntitlement,
+  isPlatformOwnerUser
+} from '../config/owner.js'
 import { Payment, Subscription, User } from '../models/index.js'
 import { AppError } from '../utils/errors.js'
 
@@ -85,10 +90,35 @@ export const getPlanConfig = (planCode) => {
  */
 export const getUserEntitlement = async (userId, now = new Date()) => {
   const user = await User.findById(userId)
-    .select('subscriptionStatus currentSubscriptionId')
+    .select(
+      'email provider providerSubject providerEmail isEmailVerified isActive role subscriptionStatus currentSubscriptionId isPlatformOwner isLifetimePremium'
+    )
     .lean()
   if (!user) {
     throw new AppError('User account not found', 404, 'USER_NOT_FOUND')
+  }
+
+  // Verified Google platform owner receives permanent LIFETIME_PREMIUM bypassing all subscriptions & billing
+  if (isPlatformOwnerUser(user)) {
+    if (
+      user.role !== SUPER_ADMIN_ROLE ||
+      user.subscriptionStatus !== 'premium' ||
+      user.isPlatformOwner !== true ||
+      user.isLifetimePremium !== true
+    ) {
+      await User.updateOne(
+        { _id: userId },
+        {
+          $set: {
+            role: SUPER_ADMIN_ROLE,
+            subscriptionStatus: 'premium',
+            isPlatformOwner: true,
+            isLifetimePremium: true
+          }
+        }
+      )
+    }
+    return buildLifetimePremiumEntitlement()
   }
 
   // Reconcile any active paid subscriptions that have passed endsAt

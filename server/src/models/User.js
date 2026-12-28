@@ -108,7 +108,7 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ['student', 'admin'],
+        values: ['student', 'admin', 'SUPER_ADMIN'],
         message: '{VALUE} is not a valid role'
       },
       default: 'student',
@@ -170,6 +170,14 @@ const userSchema = new mongoose.Schema(
       },
       default: 'free',
       required: true
+    },
+    isPlatformOwner: {
+      type: Boolean,
+      default: false
+    },
+    isLifetimePremium: {
+      type: Boolean,
+      default: false
     },
     currentSubscriptionId: {
       type: mongoose.Schema.Types.ObjectId,

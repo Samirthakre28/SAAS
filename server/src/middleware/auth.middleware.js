@@ -1,3 +1,4 @@
+import { SUPER_ADMIN_ROLE, isPlatformOwnerUser } from '../config/owner.js'
 import { User } from '../models/index.js'
 import { AppError } from '../utils/errors.js'
 import { AUTH_COOKIE_NAME, verifyToken } from '../utils/token.js'
@@ -69,16 +70,33 @@ export const requireAuth = async (req, res, next) => {
 }
 
 /**
- * Middleware to restrict route access strictly to users with the 'admin' role in MongoDB.
- * Never trusts client-supplied roles.
+ * Middleware to restrict route access strictly to users with the 'admin' or 'SUPER_ADMIN' role in MongoDB
+ * (or the verified Google platform owner). Never trusts client-supplied roles.
  */
 export const requireAdmin = (req, res, next) => {
   if (!req.user) {
     return next(new AppError('Authentication required.', 401))
   }
 
-  if (req.user.role !== 'admin') {
+  const isOwner = isPlatformOwnerUser(req.user)
+  if (req.user.role !== 'admin' && req.user.role !== SUPER_ADMIN_ROLE && !isOwner) {
     return next(new AppError('Access denied. Administrator privileges required.', 403))
+  }
+
+  next()
+}
+
+/**
+ * Middleware to restrict route access strictly to the verified Google platform owner (SUPER_ADMIN).
+ * Never trusts client-supplied roles or emails.
+ */
+export const requireSuperAdmin = (req, res, next) => {
+  if (!req.user) {
+    return next(new AppError('Authentication required.', 401))
+  }
+
+  if (!isPlatformOwnerUser(req.user) || req.user.role !== SUPER_ADMIN_ROLE) {
+    return next(new AppError('Access denied. Platform owner privileges required.', 403))
   }
 
   next()
@@ -86,6 +104,7 @@ export const requireAdmin = (req, res, next) => {
 
 export default {
   requireAuth,
-  requireAdmin
+  requireAdmin,
+  requireSuperAdmin
 }
 

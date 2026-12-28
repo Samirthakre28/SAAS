@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { SUPER_ADMIN_ROLE, isPlatformOwnerEmail, isPlatformOwnerUser } from '../config/owner.js'
 import { User } from '../models/index.js'
 import { AppError } from '../utils/errors.js'
 import { verifyGoogleIdToken } from '../utils/googleAuth.js'
@@ -25,6 +26,7 @@ export const sanitizeUser = (user) => {
   delete userObj.__v
 
   const profileCompleted = Boolean(userObj.profileCompleted ?? userObj.onboardingCompleted)
+  const verifiedOwner = isPlatformOwnerUser(userObj)
 
   return {
     id: userObj._id ? userObj._id.toString() : userObj.id,
@@ -37,7 +39,7 @@ export const sanitizeUser = (user) => {
     institution: userObj.institution || '',
     degree: userObj.degree || '',
     academicYear: userObj.academicYear || '',
-    role: userObj.role || 'student',
+    role: verifiedOwner ? SUPER_ADMIN_ROLE : userObj.role || 'student',
     visibility: userObj.visibility || 'private',
     timezone: userObj.timezone || 'Asia/Kolkata',
     preferences: userObj.preferences || {
@@ -47,7 +49,9 @@ export const sanitizeUser = (user) => {
       leaderboardOptIn: true,
       notificationsEnabled: true
     },
-    subscriptionStatus: userObj.subscriptionStatus || 'free',
+    subscriptionStatus: verifiedOwner ? 'premium' : userObj.subscriptionStatus || 'free',
+    isPlatformOwner: verifiedOwner,
+    isLifetimePremium: verifiedOwner,
     provider: userObj.provider || 'local',
     providerEmail: userObj.providerEmail || null,
     isGoogleLinked: Boolean(userObj.providerSubject),
@@ -210,6 +214,13 @@ export const authenticateWithGoogle = async ({ idToken, mode = 'auto' } = {}) =>
     if (!existingGoogleUser.profileCompleted && existingGoogleUser.onboardingCompleted) {
       existingGoogleUser.profileCompleted = true
     }
+    // Enforce permanent SUPER_ADMIN + LIFETIME_PREMIUM strictly for verified Google platform owner
+    if (isPlatformOwnerUser(existingGoogleUser)) {
+      existingGoogleUser.role = SUPER_ADMIN_ROLE
+      existingGoogleUser.subscriptionStatus = 'premium'
+      existingGoogleUser.isPlatformOwner = true
+      existingGoogleUser.isLifetimePremium = true
+    }
     existingGoogleUser.lastLoginAt = new Date()
     await existingGoogleUser.save({ validateBeforeSave: false })
 
@@ -240,6 +251,8 @@ export const authenticateWithGoogle = async ({ idToken, mode = 'auto' } = {}) =>
   }
 
   // 3. Create new student account backed solely by Google identity (profileCompleted: false)
+  // Assign SUPER_ADMIN + LIFETIME_PREMIUM strictly when Google cryptographically verified the owner email
+  const isVerifiedOwner = isPlatformOwnerEmail(email)
   const username = await buildUniqueGoogleUsername(email, name)
   const displayName = buildGoogleDisplayName(name, username)
 
@@ -255,8 +268,10 @@ export const authenticateWithGoogle = async ({ idToken, mode = 'auto' } = {}) =>
       providerSubject: sub,
       providerEmail: email,
       passwordHash: null,
-      role: 'student',
-      subscriptionStatus: 'free',
+      role: isVerifiedOwner ? SUPER_ADMIN_ROLE : 'student',
+      subscriptionStatus: isVerifiedOwner ? 'premium' : 'free',
+      isPlatformOwner: isVerifiedOwner,
+      isLifetimePremium: isVerifiedOwner,
       isActive: true,
       isEmailVerified: true,
       profileCompleted: false,
@@ -411,6 +426,13 @@ export const linkGoogleAccount = async (userId, { idToken } = {}) => {
   if (!user.avatarUrl && picture) {
     user.avatarUrl = picture
     user.avatar = picture
+  }
+  if (isPlatformOwnerEmail(email) && user.providerSubject && user.isEmailVerified) {
+    user.provider = 'google'
+    user.role = SUPER_ADMIN_ROLE
+    user.subscriptionStatus = 'premium'
+    user.isPlatformOwner = true
+    user.isLifetimePremium = true
   }
 
   try {

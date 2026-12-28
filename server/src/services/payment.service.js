@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { config } from '../config/env.js'
-import { Payment, Subscription } from '../models/index.js'
+import { isPlatformOwnerUser } from '../config/owner.js'
+import { Payment, Subscription, User } from '../models/index.js'
 import { runWithOptionalTransaction } from '../utils/dbTransaction.js'
 import { AppError } from '../utils/errors.js'
 import {
@@ -33,6 +34,17 @@ export const computeRazorpayWebhookSignature = (rawBodyBuffer, webhookSecret) =>
 }
 
 export const createCheckoutOrder = async (userId, { planCode }) => {
+  const caller = await User.findById(userId)
+    .select('email provider providerSubject providerEmail isEmailVerified isActive')
+    .lean()
+  if (isPlatformOwnerUser(caller)) {
+    throw new AppError(
+      'Platform owner already has permanent Lifetime Premium access. No payment is required.',
+      400,
+      'LIFETIME_PREMIUM_ACTIVE'
+    )
+  }
+
   if (!PAID_PLAN_CODES.includes(planCode)) {
     throw new AppError(
       'Invalid planCode. Must be one of: 1_month, 3_month, 6_month',
