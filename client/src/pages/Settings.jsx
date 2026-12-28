@@ -1213,9 +1213,13 @@ export const Settings = () => {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <Badge variant={entitlement?.isPremium ? 'emerald' : 'default'} size="sm">
-                    {entitlement?.isPremium ? 'Active Student Pass' : 'Free Starter Plan'}
+                    {entitlement?.isLifetime || entitlement?.isPlatformOwner
+                      ? 'Lifetime Premium • Platform Owner'
+                      : entitlement?.isPremium
+                      ? 'Active Student Pass'
+                      : 'Free Starter Plan'}
                   </Badge>
-                  {entitlement?.endsAt && (
+                  {!entitlement?.isLifetime && entitlement?.endsAt && (
                     <span className="text-xs text-[var(--text-secondary)]">
                       Valid until {new Date(entitlement.endsAt).toLocaleDateString()}
                     </span>
@@ -1225,17 +1229,27 @@ export const Settings = () => {
                   {entitlement?.planName || 'Free Starter'}
                 </h3>
                 <p className="text-xs text-[var(--text-primary)] mt-1 max-w-xl">
-                  {entitlement?.isPremium
+                  {entitlement?.isLifetime || entitlement?.isPlatformOwner
+                    ? 'Permanent platform owner access active: unlimited habits, goals, full analytics trends, and no billing required.'
+                    : entitlement?.isPremium
                     ? 'Full student access active: unlimited habits, full analytics, and priority support.'
                     : `Free tier active: up to ${entitlement?.activeHabitsLimit ?? 5} active habits, planner, focus timer, and heatmap.`}
                 </p>
               </div>
               <div className="text-right sm:self-center shrink-0">
                 <span className="text-2xl font-black text-[var(--text-primary)]">
-                  {entitlement?.isPremium ? entitlement.daysRemaining : 'Free'}
+                  {entitlement?.isLifetime || entitlement?.isPlatformOwner
+                    ? '∞'
+                    : entitlement?.isPremium
+                    ? entitlement.daysRemaining
+                    : 'Free'}
                 </span>
                 <p className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] font-semibold">
-                  {entitlement?.isPremium ? 'Days Remaining' : 'Current Tier'}
+                  {entitlement?.isLifetime || entitlement?.isPlatformOwner
+                    ? 'Permanent Access'
+                    : entitlement?.isPremium
+                    ? 'Days Remaining'
+                    : 'Current Tier'}
                 </p>
               </div>
             </div>
@@ -1256,67 +1270,80 @@ export const Settings = () => {
             </div>
           )}
 
-          {/* Prepaid Passes (Razorpay) */}
-          <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
-            <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
-              <div>
-                <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-[var(--text-primary)]" />
-                  Prepaid EUPRESIA Passes
-                </h2>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  One-time INR passes with zero recurring auto-debit surprises.
-                </p>
+          {/* Prepaid Passes (Razorpay) — hidden for permanent platform owner */}
+          {entitlement?.isLifetime || entitlement?.isPlatformOwner ? (
+            <Card className="p-6 space-y-2 bg-[var(--bg-surface)] border-[var(--border-default)]">
+              <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Shield className="w-4 h-4 text-[var(--text-primary)]" />
+                Permanent Owner Entitlement
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                This verified Google platform owner account includes permanent Lifetime Premium access.
+                Subscription purchases and Razorpay checkout are permanently bypassed.
+              </p>
+            </Card>
+          ) : (
+            <Card className="p-6 space-y-4 bg-[var(--bg-surface)] border-[var(--border-default)]">
+              <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
+                <div>
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-[var(--text-primary)]" />
+                    Prepaid EUPRESIA Passes
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    One-time INR passes with zero recurring auto-debit surprises.
+                  </p>
+                </div>
+                {billingLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--text-primary)]" />}
               </div>
-              {billingLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--text-primary)]" />}
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {plans
-                .filter((p) => p.planCode !== 'free')
-                .map((plan) => (
-                  <div
-                    key={plan.planCode}
-                    className={`p-4 rounded-xl border flex flex-col justify-between ${
-                      plan.isPopular
-                        ? 'bg-[var(--bg-cream)] border-[var(--border-default)]'
-                        : 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="font-bold text-sm text-[var(--text-primary)]">{plan.name}</span>
-                        {plan.savingsBadge && (
-                          <Badge variant="emerald" size="sm">{plan.savingsBadge}</Badge>
-                        )}
-                      </div>
-                      <p className="text-2xl font-black text-[var(--text-primary)] mt-2">
-                        ₹{plan.priceInr}
-                        <span className="text-xs font-normal text-[var(--text-secondary)]"> / {plan.durationDays} days</span>
-                      </p>
-                      <ul className="mt-3 space-y-1.5 text-[11px] text-[var(--text-primary)]">
-                        {plan.features.map((feat) => (
-                          <li key={feat} className="flex items-center gap-1.5">
-                            <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
-                            <span>{feat}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <Button
-                      variant={plan.isPopular ? 'primary' : 'outline'}
-                      size="sm"
-                      disabled={Boolean(checkoutBusyPlan)}
-                      onClick={() => handleStartCheckout(plan.planCode)}
-                      className="w-full mt-4"
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {plans
+                  .filter((p) => p.planCode !== 'free')
+                  .map((plan) => (
+                    <div
+                      key={plan.planCode}
+                      className={`p-4 rounded-xl border flex flex-col justify-between ${
+                        plan.isPopular
+                          ? 'bg-[var(--bg-cream)] border-[var(--border-default)]'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-default)]'
+                      }`}
                     >
-                      {checkoutBusyPlan === plan.planCode ? 'Creating Order...' : `Get ${plan.name}`}
-                    </Button>
-                  </div>
-                ))}
-            </div>
-          </Card>
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="font-bold text-sm text-[var(--text-primary)]">{plan.name}</span>
+                          {plan.savingsBadge && (
+                            <Badge variant="emerald" size="sm">{plan.savingsBadge}</Badge>
+                          )}
+                        </div>
+                        <p className="text-2xl font-black text-[var(--text-primary)] mt-2">
+                          ₹{plan.priceInr}
+                          <span className="text-xs font-normal text-[var(--text-secondary)]"> / {plan.durationDays} days</span>
+                        </p>
+                        <ul className="mt-3 space-y-1.5 text-[11px] text-[var(--text-primary)]">
+                          {plan.features.map((feat) => (
+                            <li key={feat} className="flex items-center gap-1.5">
+                              <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <Button
+                        variant={plan.isPopular ? 'primary' : 'outline'}
+                        size="sm"
+                        disabled={Boolean(checkoutBusyPlan)}
+                        onClick={() => handleStartCheckout(plan.planCode)}
+                        className="w-full mt-4"
+                      >
+                        {checkoutBusyPlan === plan.planCode ? 'Creating Order...' : `Get ${plan.name}`}
+                      </Button>
+                    </div>
+                  ))}
+              </div>
+            </Card>
+          )}
 
           {/* Payment & Subscription History */}
           {billingHistory.payments.length > 0 && (
