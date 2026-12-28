@@ -29,6 +29,7 @@ export const getAuthCookieOptions = () => {
     secure: isProd || sameSite === 'none',
     sameSite,
     maxAge: COOKIE_MAX_AGE_MS,
+    expires: new Date(Date.now() + COOKIE_MAX_AGE_MS),
     path: '/'
   }
 }
@@ -172,10 +173,11 @@ export const clearAuthCookie = (res) => {
     throw new Error('COOKIE_ERROR: Valid Express response object required')
   }
   const options = getAuthCookieOptions()
-  // Explicitly clear with maxAge: 0 and path: '/'
+  // Explicitly clear with maxAge: 0, epoch expires, and path: '/'
   res.clearCookie(AUTH_COOKIE_NAME, {
     ...options,
-    maxAge: 0
+    maxAge: 0,
+    expires: new Date(0)
   })
 }
 

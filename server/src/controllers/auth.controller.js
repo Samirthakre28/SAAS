@@ -101,6 +101,16 @@ export const getSession = async (req, res, next) => {
     }
 
     const sanitized = sanitizeUser(user)
+    // Rolling session renewal: silently refresh cookie when valid JWT is older than 24h
+    const nowSec = Math.floor(Date.now() / 1000)
+    if (decoded?.iat && nowSec - decoded.iat > 24 * 60 * 60) {
+      const refreshedToken = generateToken({
+        id: sanitized.id,
+        role: sanitized.role,
+        tokenVersion: currentTokenVersion
+      })
+      setAuthCookie(res, refreshedToken)
+    }
     const csrfToken = generateCsrfToken(sanitized.id)
     res.setHeader('X-CSRF-Token', csrfToken)
     return res.status(200).json({

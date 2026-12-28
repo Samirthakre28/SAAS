@@ -1,6 +1,14 @@
 import axios from 'axios'
 
 export const resolveApiBaseUrl = (rawUrl) => {
+  // On the production Vercel host, always use the same-origin /api rewrite proxy
+  // so HttpOnly session cookies are stored first-party and persist reliably in Chrome PWAs.
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.hostname === 'eupresia.vercel.app'
+  ) {
+    return '/api'
+  }
   const cleaned =
     typeof rawUrl === 'string'
       ? rawUrl.trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '')
