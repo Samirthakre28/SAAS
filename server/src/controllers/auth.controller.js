@@ -80,7 +80,7 @@ export const getSession = async (req, res, next) => {
     }
 
     const user = decoded?.userId
-      ? await User.findById(decoded.userId).select('-passwordHash')
+      ? await User.findById(decoded.userId).select('-passwordHash').lean()
       : null
 
     const currentTokenVersion = user?.tokenVersion ?? 0
@@ -88,7 +88,7 @@ export const getSession = async (req, res, next) => {
     const isPasswordRevoked =
       user?.passwordChangedAt &&
       decoded?.iat &&
-      decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000
+      decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime() - 1000
 
     if (!user || !user.isActive || tokenVersion !== currentTokenVersion || isPasswordRevoked) {
       clearAuthCookie(res)

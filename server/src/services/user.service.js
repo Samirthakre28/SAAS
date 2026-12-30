@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import {
   ActivityEvent,
   FocusSession,
@@ -20,26 +21,28 @@ import { getUserXpSummary } from './xp.service.js'
 const USERNAME_REGEX = /^[a-z0-9_]{3,24}$/
 
 export const getUserProfileWithStats = async (userId) => {
-  const user = await User.findById(userId)
+  const user = await User.findById(userId).select('-passwordHash').lean()
   if (!user || !user.isActive) {
     throw new AppError('User account not found', 404, 'USER_NOT_FOUND')
   }
 
-  const [xpSummary, entitlement, habitsCompleted, tasksCompleted, focusSessions, achievementsUnlocked] =
+  const userObjectId =
+    typeof userId === 'string' ? new mongoose.Types.ObjectId(userId) : userId
+
+  const [xpSummary, entitlement, habitsCompleted, tasksCompleted, focusAgg, achievementsUnlocked] =
     await Promise.all([
       getUserXpSummary(userId, { timeZone: user.timezone, historyLimit: 1 }),
       getUserEntitlement(userId),
       HabitLog.countDocuments({ userId, status: 'completed' }),
       Task.countDocuments({ userId, status: 'completed' }),
-      FocusSession.find({ userId, status: 'completed', isValidForScoring: true })
-        .select('actualDurationSeconds')
-        .lean(),
+      FocusSession.aggregate([
+        { $match: { userId: userObjectId, status: 'completed', isValidForScoring: true } },
+        { $group: { _id: null, totalSeconds: { $sum: { $ifNull: ['$actualDurationSeconds', 0] } } } }
+      ]),
       UserAchievement.countDocuments({ userId })
     ])
 
-  const totalFocusMinutes = Math.floor(
-    focusSessions.reduce((sum, s) => sum + (Number(s.actualDurationSeconds) || 0), 0) / 60
-  )
+  const totalFocusMinutes = Math.floor((Number(focusAgg?.[0]?.totalSeconds) || 0) / 60)
 
   return {
     user: sanitizeUser(user),

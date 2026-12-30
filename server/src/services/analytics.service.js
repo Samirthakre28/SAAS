@@ -87,52 +87,8 @@ export const computeWeightedProductivityScore = ({
   }
 }
 
-const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
+const computeRangeFromData = ({ fromDate, toDate, habits, logMap, tasksByDate, focusByDate }) => {
   const dates = getDateRange(fromDate, toDate)
-
-  const [habits, habitLogs, tasks, focusSessions] = await Promise.all([
-    Habit.find({ userId, status: { $ne: 'archived' } }).lean(),
-    HabitLog.find({
-      userId,
-      scheduledDate: { $gte: fromDate, $lte: toDate }
-    })
-      .select('habitId scheduledDate status')
-      .lean(),
-    Task.find({
-      userId,
-      scheduledDate: { $gte: fromDate, $lte: toDate },
-      status: { $ne: 'cancelled' }
-    })
-      .select('scheduledDate status category')
-      .lean(),
-    FocusSession.find({
-      userId,
-      status: 'completed',
-      isValidForScoring: true,
-      localDate: { $gte: fromDate, $lte: toDate }
-    })
-      .select('localDate actualFocusMinutes')
-      .lean()
-  ])
-
-  const logMap = new Map()
-  for (const log of habitLogs) {
-    logMap.set(`${log.habitId.toString()}_${log.scheduledDate}`, log.status)
-  }
-
-  // Group tasks and focus by date
-  const tasksByDate = new Map()
-  for (const t of tasks) {
-    if (!tasksByDate.has(t.scheduledDate)) tasksByDate.set(t.scheduledDate, [])
-    tasksByDate.get(t.scheduledDate).push(t)
-  }
-
-  const focusByDate = new Map()
-  for (const s of focusSessions) {
-    if (!focusByDate.has(s.localDate)) focusByDate.set(s.localDate, [])
-    focusByDate.get(s.localDate).push(s)
-  }
-
   let totalHabitEligible = 0
   let totalHabitCompleted = 0
   let totalTaskEligible = 0
@@ -212,12 +168,18 @@ const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
     focusSessionsCount: totalFocusSessions
   })
 
-  // Real task domain/category breakdown
+  // Real task domain/category breakdown (scoped strictly to [fromDate, toDate])
   const domainCounts = new Map()
-  const completedTasksList = tasks.filter((t) => t.status === 'completed')
-  for (const t of completedTasksList) {
-    const cat = t.category || 'study'
-    domainCounts.set(cat, (domainCounts.get(cat) || 0) + 1)
+  let completedTasksCount = 0
+  for (const d of dates) {
+    const dayTasks = tasksByDate.get(d)
+    if (!dayTasks) continue
+    for (const t of dayTasks) {
+      if (t.status !== 'completed') continue
+      completedTasksCount += 1
+      const cat = t.category || 'study'
+      domainCounts.set(cat, (domainCounts.get(cat) || 0) + 1)
+    }
   }
 
   const categoryColors = {
@@ -233,9 +195,7 @@ const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
     name: cat.charAt(0).toUpperCase() + cat.slice(1),
     count,
     value:
-      completedTasksList.length > 0
-        ? Math.round((count / completedTasksList.length) * 100)
-        : 0,
+      completedTasksCount > 0 ? Math.round((count / completedTasksCount) * 100) : 0,
     color: categoryColors[cat] || '#64748B'
   }))
 
@@ -246,6 +206,57 @@ const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
     domainBreakdown,
     daysCount: dates.length
   }
+}
+
+const loadRangeDataset = async ({ userId, fromDate, toDate }) => {
+  const [habits, habitLogs, tasks, focusSessions] = await Promise.all([
+    Habit.find({ userId, status: { $ne: 'archived' } }).lean(),
+    HabitLog.find({
+      userId,
+      scheduledDate: { $gte: fromDate, $lte: toDate }
+    })
+      .select('habitId scheduledDate status')
+      .lean(),
+    Task.find({
+      userId,
+      scheduledDate: { $gte: fromDate, $lte: toDate },
+      status: { $ne: 'cancelled' }
+    })
+      .select('scheduledDate status category')
+      .lean(),
+    FocusSession.find({
+      userId,
+      status: 'completed',
+      isValidForScoring: true,
+      localDate: { $gte: fromDate, $lte: toDate }
+    })
+      .select('localDate actualFocusMinutes')
+      .lean()
+  ])
+
+  const logMap = new Map()
+  for (const log of habitLogs) {
+    logMap.set(`${log.habitId.toString()}_${log.scheduledDate}`, log.status)
+  }
+
+  const tasksByDate = new Map()
+  for (const t of tasks) {
+    if (!tasksByDate.has(t.scheduledDate)) tasksByDate.set(t.scheduledDate, [])
+    tasksByDate.get(t.scheduledDate).push(t)
+  }
+
+  const focusByDate = new Map()
+  for (const s of focusSessions) {
+    if (!focusByDate.has(s.localDate)) focusByDate.set(s.localDate, [])
+    focusByDate.get(s.localDate).push(s)
+  }
+
+  return { habits, logMap, tasksByDate, focusByDate }
+}
+
+const evaluateRangeMetrics = async ({ userId, fromDate, toDate }) => {
+  const dataset = await loadRangeDataset({ userId, fromDate, toDate })
+  return computeRangeFromData({ fromDate, toDate, ...dataset })
 }
 
 /**
@@ -282,10 +293,14 @@ export const getAnalyticsSummary = async ({ userId, userTimeZone, range = '7d' }
   const prevToDate = addDaysToDateString(fromDate, -1)
   const prevFromDate = addDaysToDateString(prevToDate, -daysBack)
 
-  const [current, previous] = await Promise.all([
-    evaluateRangeMetrics({ userId, fromDate, toDate: todayLocalDate }),
-    evaluateRangeMetrics({ userId, fromDate: prevFromDate, toDate: prevToDate })
-  ])
+  // Single 4-query MongoDB load spanning [prevFromDate, todayLocalDate] instead of 8 duplicate queries
+  const dataset = await loadRangeDataset({
+    userId,
+    fromDate: prevFromDate,
+    toDate: todayLocalDate
+  })
+  const current = computeRangeFromData({ fromDate, toDate: todayLocalDate, ...dataset })
+  const previous = computeRangeFromData({ fromDate: prevFromDate, toDate: prevToDate, ...dataset })
 
   const formatDelta = (currVal, prevVal) => {
     if (previous.aggregate.isEmpty) return 'No prior data'

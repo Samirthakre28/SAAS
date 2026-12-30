@@ -36,8 +36,8 @@ export const requireAuth = async (req, res, next) => {
       return next(new AppError('Invalid authentication payload.', 401))
     }
 
-    // 3. Load active user from database (never selecting passwordHash)
-    const user = await User.findById(decoded.userId).select('-passwordHash')
+    // 3. Load active user from database using .lean() to skip Mongoose hydration on every request
+    const user = await User.findById(decoded.userId).select('-passwordHash').lean()
     if (!user) {
       return next(new AppError('Account not found. It may have been deleted.', 401))
     }
@@ -56,10 +56,13 @@ export const requireAuth = async (req, res, next) => {
     if (
       user.passwordChangedAt &&
       decoded.iat &&
-      decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000
+      decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime() - 1000
     ) {
       return next(new AppError('Your session expired after a security update. Please log in again.', 401))
     }
+
+    // Attach string id mirror expected by controllers while keeping plain lean object
+    user.id = user._id.toString()
 
     // 4. Attach authenticated user to request context
     req.user = user

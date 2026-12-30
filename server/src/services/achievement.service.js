@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import {
   ActivityEvent,
   FocusSession,
@@ -166,30 +167,35 @@ const isDuplicateKeyError = (error) => {
 
 const computeUserAchievementMetrics = async (userId, timeZone) => {
   const todayLocalDate = getTodayLocalDate(timeZone)
+  const userObjectId =
+    typeof userId === 'string' ? new mongoose.Types.ObjectId(userId) : userId
 
   const [
-    habitCompletions,
     completedTasks,
-    focusSessions,
+    focusAgg,
     habits,
     habitLogs,
     activeDates,
-    xpEntries
+    xpAgg,
+    unlockedDocs
   ] = await Promise.all([
-    HabitLog.countDocuments({ userId, status: 'completed' }),
     Task.countDocuments({ userId, status: 'completed' }),
-    FocusSession.find({ userId, status: 'completed', isValidForScoring: true })
-      .select('actualDurationSeconds')
-      .lean(),
+    FocusSession.aggregate([
+      { $match: { userId: userObjectId, status: 'completed', isValidForScoring: true } },
+      { $group: { _id: null, totalSeconds: { $sum: { $ifNull: ['$actualDurationSeconds', 0] } } } }
+    ]),
     Habit.find({ userId }).lean(),
     HabitLog.find({ userId, status: 'completed' }).select('habitId scheduledDate status').lean(),
     ActivityEvent.distinct('localDate', { userId }),
-    XpLedger.find({ userId }).select('xpDelta').lean()
+    XpLedger.aggregate([
+      { $match: { userId: userObjectId } },
+      { $group: { _id: null, totalXp: { $sum: { $ifNull: ['$xpDelta', 0] } } } }
+    ]),
+    UserAchievement.find({ userId }).lean()
   ])
 
-  const focusMinutes = Math.floor(
-    focusSessions.reduce((sum, s) => sum + (Number(s.actualDurationSeconds) || 0), 0) / 60
-  )
+  const habitCompletions = habitLogs.length
+  const focusMinutes = Math.floor((Number(focusAgg?.[0]?.totalSeconds) || 0) / 60)
 
   const logsByHabit = new Map()
   for (const log of habitLogs) {
@@ -215,19 +221,19 @@ const computeUserAchievementMetrics = async (userId, timeZone) => {
     }
   }
 
-  const totalXp = Math.max(
-    0,
-    xpEntries.reduce((sum, entry) => sum + (Number(entry.xpDelta) || 0), 0)
-  )
+  const totalXp = Math.max(0, Number(xpAgg?.[0]?.totalXp) || 0)
 
   return {
-    habitCompletions,
-    completedTasks,
-    focusMinutes,
-    bestHabitStreak,
-    currentBestStreak,
-    activeDays: activeDates.length,
-    totalXp
+    metrics: {
+      habitCompletions,
+      completedTasks,
+      focusMinutes,
+      bestHabitStreak,
+      currentBestStreak,
+      activeDays: activeDates.length,
+      totalXp
+    },
+    unlockedDocs
   }
 }
 
@@ -303,9 +309,7 @@ export const evaluateAndGetAchievements = async (userId, options = {}) => {
   }
 
   const timeZone = normalizeTimeZone(options.timeZone || user.timezone || DEFAULT_TIMEZONE)
-  const metrics = await computeUserAchievementMetrics(userId, timeZone)
-
-  let unlockedDocs = await UserAchievement.find({ userId }).lean()
+  const { metrics, unlockedDocs } = await computeUserAchievementMetrics(userId, timeZone)
   const unlockedMap = new Map(unlockedDocs.map((doc) => [doc.achievementKey, doc]))
   const newlyUnlocked = []
 

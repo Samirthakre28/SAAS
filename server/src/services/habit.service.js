@@ -197,7 +197,7 @@ export const getUserHabits = async ({ userId, userTimeZone, filters = {} }) => {
     query.category = filters.category
   }
 
-  const habits = await Habit.find(query).sort({ sortOrder: 1, createdAt: -1 }).limit(200)
+  const habits = await Habit.find(query).sort({ sortOrder: 1, createdAt: -1 }).limit(200).lean()
   const habitIds = habits.map((h) => h._id)
 
   const allLogs =
@@ -238,7 +238,7 @@ export const getHabitById = async ({ userId, habitId, userTimeZone }) => {
   const tz = normalizeTimeZone(userTimeZone)
   const todayLocalDate = getTodayLocalDate(tz)
 
-  const habit = await Habit.findOne({ _id: habitId, userId })
+  const habit = await Habit.findOne({ _id: habitId, userId }).lean()
   if (!habit) {
     throw AppError.notFound('Habit not found.')
   }
