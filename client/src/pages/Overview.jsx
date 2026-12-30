@@ -40,7 +40,7 @@ import {
   leaderboardApi
 } from '../services/api.js'
 
-const ChartTooltip = ({ active, payload, label }) => {
+const ChartTooltip = React.memo(({ active, payload, label }) => {
   if (!active || !payload?.length) return null
   return (
     <div
@@ -62,9 +62,9 @@ const ChartTooltip = ({ active, payload, label }) => {
       ))}
     </div>
   )
-}
+})
 
-const ActivityRings = ({ habitPct = 0, taskPct = 0, focusPct = 0 }) => {
+const ActivityRings = React.memo(({ habitPct = 0, taskPct = 0, focusPct = 0 }) => {
   const rings = [
     { r: 44, pct: habitPct, color: '#A58C69' },
     { r: 34, pct: taskPct, color: '#C4AE8D' },
@@ -104,7 +104,7 @@ const ActivityRings = ({ habitPct = 0, taskPct = 0, focusPct = 0 }) => {
       })}
     </svg>
   )
-}
+})
 
 const WEEK_STRIP_DAYS = (() => {
   const now = new Date()
@@ -185,6 +185,9 @@ export const Overview = () => {
         leaderboardPreview: lbData?.entries || [],
         currentUserRank: lbData?.currentUserRank || null
       })
+      if (xpData && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('eupresia:xp-updated', { detail: xpData }))
+      }
     } finally {
       setLoading(false)
     }

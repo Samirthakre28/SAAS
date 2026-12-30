@@ -13,9 +13,6 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
-          if (id.includes('recharts') || id.includes('d3-')) {
-            return 'vendor-charts'
-          }
           if (id.includes('lucide-react')) {
             return 'vendor-icons'
           }
@@ -25,7 +22,7 @@ export default defineConfig({
           if (id.includes('axios')) {
             return 'vendor-http'
           }
-          return 'vendor-misc'
+          return undefined
         }
       }
     }

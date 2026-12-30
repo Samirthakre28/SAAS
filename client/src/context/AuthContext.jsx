@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { authApi, clearCsrfToken, getApiErrorMessage } from '../services/api.js'
 import { isTransientAuthError } from '../utils/authError.js'
 
@@ -134,17 +134,20 @@ export const AuthProvider = ({ children }) => {
     }
   }, [])
 
-  const value = {
-    user,
-    setUser,
-    isLoading,
-    isAuthenticated: Boolean(user),
-    needsProfileCompletion: Boolean(user && !user.profileCompleted),
-    checkAuth,
-    googleSignIn,
-    completeProfile,
-    logout
-  }
+  const value = useMemo(
+    () => ({
+      user,
+      setUser,
+      isLoading,
+      isAuthenticated: Boolean(user),
+      needsProfileCompletion: Boolean(user && !user.profileCompleted),
+      checkAuth,
+      googleSignIn,
+      completeProfile,
+      logout
+    }),
+    [user, isLoading, checkAuth, googleSignIn, completeProfile, logout]
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

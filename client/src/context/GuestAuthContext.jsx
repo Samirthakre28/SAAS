@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useEffect, useState } from 'react'
+import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
 
@@ -113,21 +113,28 @@ export const GuestAuthProvider = ({ children }) => {
     }
   }, [isAuthenticated, isLoginModalOpen])
 
-  return (
-    <GuestAuthContext.Provider
-      value={{
-        isLoginModalOpen,
-        pendingAction,
-        openLoginPrompt,
-        closeLoginModal,
-        requireAuthOrPrompt,
-        consumePendingAction,
-        clearPendingAction
-      }}
-    >
-      {children}
-    </GuestAuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      isLoginModalOpen,
+      pendingAction,
+      openLoginPrompt,
+      closeLoginModal,
+      requireAuthOrPrompt,
+      consumePendingAction,
+      clearPendingAction
+    }),
+    [
+      isLoginModalOpen,
+      pendingAction,
+      openLoginPrompt,
+      closeLoginModal,
+      requireAuthOrPrompt,
+      consumePendingAction,
+      clearPendingAction
+    ]
   )
+
+  return <GuestAuthContext.Provider value={value}>{children}</GuestAuthContext.Provider>
 }
 
 export default GuestAuthContext

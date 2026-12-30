@@ -19,9 +19,9 @@ import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
 import { Register } from './pages/Register'
 import { CompleteProfile } from './pages/CompleteProfile'
-import { Overview } from './pages/Overview'
 
-// Route-level code-split pages (reduces initial JS bundle size significantly)
+// Route-level code-split pages (keeps vendor-charts out of initial Landing/Auth load)
+const Overview = lazy(() => import('./pages/Overview').then((m) => ({ default: m.Overview })))
 const VerifyEmail = lazy(() =>
   import('./pages/VerifyEmail').then((m) => ({ default: m.VerifyEmail }))
 )

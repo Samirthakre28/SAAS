@@ -44,7 +44,7 @@ const accountNavItems = [
   { name: 'Settings', path: '/settings', icon: Settings }
 ]
 
-const ThemeSegmentedControl = () => {
+const ThemeSegmentedControl = React.memo(() => {
   const { themeMode, setThemeMode } = useTheme()
   const options = [
     { id: 'light', icon: Sun, label: 'Light' },
@@ -79,7 +79,7 @@ const ThemeSegmentedControl = () => {
       })}
     </div>
   )
-}
+})
 
 export const AppLayout = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -92,21 +92,33 @@ export const AppLayout = () => {
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
       setXpSummary({ level: 1, totalXp: 0, xpToNextLevel: 200, weeklyXp: 0 })
-      return
+      return undefined
     }
     let cancelled = false
-    xpApi
-      .getSummary({ limit: 1 })
-      .then((res) => {
-        if (!cancelled && res.data?.data) {
-          setXpSummary(res.data.data)
-        }
-      })
-      .catch(() => {})
+    const fetchXp = () => {
+      xpApi
+        .getSummary({ limit: 1 })
+        .then((res) => {
+          if (!cancelled && res.data?.data) {
+            setXpSummary(res.data.data)
+          }
+        })
+        .catch(() => {})
+    }
+    fetchXp()
+    const handleXpEvent = (ev) => {
+      if (ev?.detail?.totalXp !== undefined) {
+        setXpSummary((prev) => ({ ...prev, ...ev.detail }))
+      } else {
+        fetchXp()
+      }
+    }
+    window.addEventListener('eupresia:xp-updated', handleXpEvent)
     return () => {
       cancelled = true
+      window.removeEventListener('eupresia:xp-updated', handleXpEvent)
     }
-  }, [isAuthenticated, user?.id, location.pathname])
+  }, [isAuthenticated, user?.id])
 
   const handleLogout = async () => {
     if (isLoggingOut) return

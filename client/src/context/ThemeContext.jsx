@@ -1,4 +1,4 @@
-import React, { createContext, useEffect, useState, useCallback } from 'react'
+import React, { createContext, useEffect, useMemo, useState, useCallback } from 'react'
 
 const THEME_STORAGE_KEY = 'student_os_theme'
 
@@ -55,18 +55,17 @@ export const ThemeProvider = ({ children }) => {
     return () => media.removeEventListener('change', onChange)
   }, [themeMode])
 
-  return (
-    <ThemeContext.Provider
-      value={{
-        themeMode,
-        resolvedTheme,
-        isDark: resolvedTheme === 'dark',
-        setThemeMode
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({
+      themeMode,
+      resolvedTheme,
+      isDark: resolvedTheme === 'dark',
+      setThemeMode
+    }),
+    [themeMode, resolvedTheme, setThemeMode]
   )
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
 export default ThemeContext

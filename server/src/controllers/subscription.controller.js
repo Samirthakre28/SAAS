@@ -6,6 +6,10 @@ import {
 
 export const getPlans = async (req, res, next) => {
   try {
+    // Public read-only plan catalog (contains no user-specific data)
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600')
+    res.removeHeader('Pragma')
+    res.removeHeader('Expires')
     return res.status(200).json({
       success: true,
       data: { plans: getAvailablePlans() }

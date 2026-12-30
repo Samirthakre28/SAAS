@@ -90,27 +90,74 @@ export const getUserXpSummary = async (userId, options = {}) => {
   }
 
   const bounds = getWeekDateBounds(timeZone, weekStartsOn, options.now || new Date())
-  const entries = await XpLedger.find({ userId }).sort({ createdAt: -1 }).lean()
-
-  let rawTotalXp = 0
-  let rawDailyXp = 0
-  let rawWeeklyXp = 0
-
-  for (const entry of entries) {
-    const delta = Number(entry.xpDelta) || 0
-    rawTotalXp += delta
-    const localDate = formatDateInTimeZone(entry.createdAt, bounds.timeZone)
-    if (localDate === bounds.today) {
-      rawDailyXp += delta
-    }
-    if (localDate >= bounds.weekStartDate && localDate <= bounds.weekEndDate) {
-      rawWeeklyXp += delta
-    }
-  }
-
-  const levelInfo = computeLevelInfo(rawTotalXp)
   const limit = Math.min(100, Math.max(1, Number(options.historyLimit) || 50))
-  const history = entries.slice(0, limit).map((entry) => ({
+  const userObjectId =
+    typeof userId === 'string' ? new mongoose.Types.ObjectId(userId) : userId
+
+  // Single MongoDB $facet aggregation computes exact timezone-aware totals without loading entire ledger into memory
+  const [agg] = await XpLedger.aggregate([
+    { $match: { userId: userObjectId } },
+    {
+      $facet: {
+        totals: [
+          {
+            $addFields: {
+              localDate: {
+                $dateToString: {
+                  format: '%Y-%m-%d',
+                  date: '$createdAt',
+                  timezone: bounds.timeZone
+                }
+              }
+            }
+          },
+          {
+            $group: {
+              _id: null,
+              totalXp: { $sum: { $ifNull: ['$xpDelta', 0] } },
+              dailyXp: {
+                $sum: {
+                  $cond: [{ $eq: ['$localDate', bounds.today] }, { $ifNull: ['$xpDelta', 0] }, 0]
+                }
+              },
+              weeklyXp: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $gte: ['$localDate', bounds.weekStartDate] },
+                        { $lte: ['$localDate', bounds.weekEndDate] }
+                      ]
+                    },
+                    { $ifNull: ['$xpDelta', 0] },
+                    0
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        history: [
+          { $sort: { createdAt: -1 } },
+          { $limit: limit },
+          {
+            $project: {
+              reason: 1,
+              xpDelta: 1,
+              isReversed: 1,
+              reversedAt: 1,
+              createdAt: 1,
+              metadata: 1
+            }
+          }
+        ]
+      }
+    }
+  ])
+
+  const totals = agg?.totals?.[0] || { totalXp: 0, dailyXp: 0, weeklyXp: 0 }
+  const levelInfo = computeLevelInfo(totals.totalXp)
+  const history = (agg?.history || []).map((entry) => ({
     id: entry._id.toString(),
     reason: entry.reason,
     xpDelta: entry.xpDelta,
@@ -123,8 +170,8 @@ export const getUserXpSummary = async (userId, options = {}) => {
 
   return {
     ...levelInfo,
-    dailyXp: Math.max(0, rawDailyXp),
-    weeklyXp: Math.max(0, rawWeeklyXp),
+    dailyXp: Math.max(0, Number(totals.dailyXp) || 0),
+    weeklyXp: Math.max(0, Number(totals.weeklyXp) || 0),
     weekBounds: bounds,
     history
   }
